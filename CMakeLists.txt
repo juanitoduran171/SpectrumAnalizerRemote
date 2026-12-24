@@ -53,6 +53,16 @@ target_compile_definitions (RemoteAnalyzerApp PRIVATE ${DEFS}
 target_link_libraries (RemoteAnalyzerApp PRIVATE ${LIBS}
     juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
+# Plugin DSP de Winamp: 32 bits, configurar con -A Win32
+if (WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    add_library (dsp_remoteanalyzer MODULE ${SOURCES} winamp/dsp.cpp)
+    set_target_properties (dsp_remoteanalyzer PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/winamp LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/winamp)
+    target_include_directories (dsp_remoteanalyzer PRIVATE plugin/src)
+    target_compile_definitions (dsp_remoteanalyzer PRIVATE ${DEFS} JUCE_STANDALONE_APPLICATION=0 JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+    target_link_libraries (dsp_remoteanalyzer PRIVATE ${LIBS} juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    add_executable (winamp_host EXCLUDE_FROM_ALL tests/winamp_host.cpp)
+endif()
+
 if (BUILD_DEV_HOST)
     juce_add_console_app (DevHost PRODUCT_NAME "DevHost")
     target_sources (DevHost PRIVATE ${SOURCES} tests/DevHost.cpp)

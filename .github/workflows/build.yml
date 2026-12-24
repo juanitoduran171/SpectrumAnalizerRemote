@@ -24,6 +24,21 @@ jobs:
           path: build/RemoteAnalyzerApp_artefacts/Release/Remote Analyzer.exe
           if-no-files-found: error
 
+  winamp:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -A Win32
+      - run: cmake --build build --config Release --target dsp_remoteanalyzer winamp_host --parallel
+      - name: Probar en un Winamp simulado
+        timeout-minutes: 3
+        run: python tests/winamp.py build/Release/winamp_host.exe build/winamp/Release/dsp_remoteanalyzer.dll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Remote-Analyzer-Winamp
+          path: build/winamp/Release/dsp_remoteanalyzer.dll
+          if-no-files-found: error
+
   mac:
     runs-on: macos-15
     steps:
@@ -89,7 +104,7 @@ jobs:
   # Al subir una etiqueta v*, publica los tres archivos en Releases.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, mac, ipad, android]
+    needs: [windows, winamp, mac, ipad, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -107,6 +122,7 @@ jobs:
           cp Remote-Analyzer-iPad-deb/*.deb out/
           (cd Remote-Analyzer-App-Windows && zip -q "../out/Remote-Analyzer-App-Windows.zip" *.exe)
           cp Remote-Analyzer-App-Mac/*.zip out/
+          (cd Remote-Analyzer-Winamp && zip -q "../out/Remote-Analyzer-Winamp.zip" *.dll)
           cp repo/ipad/instalar-ipad.cmd out/
           cp Remote-Analyzer-Android-apk/*.apk "out/Remote-Analyzer-Android-$GITHUB_REF_NAME.apk"
           # La versión puede venir ya creada desde la web de GitHub.
