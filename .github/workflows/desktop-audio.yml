@@ -18,3 +18,24 @@ jobs:
       - name: Tono de 1 kHz por la salida del PC
         timeout-minutes: 3
         run: python tests/standalone.py "build/RemoteAnalyzerApp_artefacts/Release/Remote Analyzer.exe" --tone
+
+  winamp:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: LABSN/sound-ci-helpers@v1
+      - name: Instalar Winamp
+        run: choco install winamp -y --no-progress
+      - run: cmake -B build -A Win32
+      - run: cmake --build build --config Release --target dsp_remoteanalyzer --parallel
+      - name: Winamp de verdad con el plugin
+        timeout-minutes: 4
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem 'C:\Program Files (x86)\Winamp','C:\Program Files\Winamp' -Filter winamp.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Output '::notice::Winamp no quedó instalado'; exit 1 }
+          Write-Output "::notice::Winamp $($exe.VersionInfo.FileVersion)"
+          Copy-Item build/winamp/Release/dsp_remoteanalyzer.dll "$($exe.DirectoryName)\Plugins"
+          New-Item -Force -ItemType Directory "$env:APPDATA\Winamp" | Out-Null
+          Set-Content "$env:APPDATA\Winamp\winamp.ini" "[Winamp]`r`ndspplugin_name=dsp_remoteanalyzer.dll`r`ndspplugin_num=0`r`nnewverchk=0`r`nnewverchk2=0`r`n"
+          python tests/winamp.py --real $exe.FullName
