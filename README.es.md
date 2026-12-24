@@ -1,0 +1,97 @@
+# Seven Phases Remote
+
+[English](README.md) | **Español**
+
+El analizador de espectro de tu DAW en la pantalla de un iPad o un Android, por Wi-Fi. Es un port del [Seven Phases Spectrum Analyzer](https://github.com/netphoria/spectrum-analyzer): un plugin VST3 analiza la pista en el PC, y una app nativa la dibuja y tiene todos los ajustes.
+
+[![Descargar](https://img.shields.io/badge/Descargar-%C3%BAltima%20versi%C3%B3n-2EA44F?style=for-the-badge&logo=github&logoColor=white)](https://github.com/juanitoduran171/SpectrumAnalizerRemote/releases/latest) [![Cómprame una cerveza por PayPal](https://img.shields.io/badge/%F0%9F%8D%BA%20C%C3%B3mprame%20una%20cerveza-PayPal-0070BA?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/juanitoduranp)
+
+![Espectro en un teléfono Android](images/spectrum.png)
+
+## Qué necesitas
+
+| Qué | Requisito |
+|---|---|
+| **PC** | Windows de 64 bits y un DAW que cargue VST3 (probado en FL Studio) |
+| **iPad** | iOS 9 con jailbreak (probado en un iPad 2) |
+| **Android** | Android 5.0 o superior, teléfono o tableta |
+| **Red** | El PC y el dispositivo en la misma Wi-Fi |
+
+Solo necesitas una de las dos apps. Salen en español o inglés según el idioma del dispositivo.
+
+## Instalación
+
+### 1. El plugin en el PC
+
+1. Descarga y descomprime el archivo de Windows.
+2. Copia la carpeta `Seven Phases Remote.vst3` a `C:\Program Files\Common Files\VST3`.
+3. Vuelve a escanear los plugins en tu DAW. En FL Studio: **Options > Manage plugins > Find installed plugins**.
+
+### 2a. La app en Android
+
+Abre el `.apk` en el dispositivo y permite instalar apps de ese origen. Si al actualizar dice que hay un conflicto, desinstala antes la versión anterior: los ajustes del analizador están en el PC y no se pierden.
+
+### 2b. La app en el iPad
+
+Con OpenSSH instalado en el iPad, ejecuta esto desde la carpeta donde está el `.deb` (cambia `IP_DEL_IPAD`):
+
+```
+scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.2.0_iphoneos-arm.deb root@IP_DEL_IPAD:/var/root/
+```
+
+```
+ssh -oHostKeyAlgorithms=+ssh-rsa root@IP_DEL_IPAD "dpkg -i /var/root/com.estudio.sevenphases_0.2.0_iphoneos-arm.deb"
+```
+
+## Uso
+
+1. Abre **Seven Phases** en el dispositivo.
+2. Carga **Seven Phases Remote** en una pista, o en el máster para ver toda la mezcla.
+3. Dale a reproducir. Se encuentran solos.
+
+| Gesto | Acción |
+|---|---|
+| Un toque | Mostrar u ocultar la barra con Ajustes, Congelar y Reiniciar |
+| Doble toque | Reiniciar picos y promedios |
+| Mantener y arrastrar | Leer frecuencia y nivel |
+
+### Ajustes
+
+<img src="images/settings-es.png" width="720" alt="Panel de ajustes">
+
+- **Presets**: los del original, más **Logic**, parecido al analizador de Logic.
+- **Ajustes**: canal, bandas por octava, rango, pico, retención de pico y promedio. En **Este dispositivo** están *Mantener pantalla encendida* y *Mostrar batería*.
+- **Colores**: todos los colores, y tus propios esquemas guardados.
+
+Los ajustes del analizador se guardan con el proyecto del DAW y se pueden automatizar.
+
+![Preset Logic](images/logic.png)
+
+## Si no conecta
+
+- Revisa que el PC y el dispositivo estén en la misma Wi-Fi. Las redes de invitados suelen aislar los dispositivos.
+- Abre la ventana del plugin y escribe la IP que muestra la app.
+- **iPad y Android abiertos a la vez:** se usa el primero que contesta. Escribe una IP en el plugin para elegir.
+- **El plugin en varias pistas:** la app muestra la primera que se conecta; las demás esperan.
+
+## Ten en cuenta
+
+- El plugin no modifica tu audio. Por la red solo van niveles de espectro, nunca audio.
+- No hay contraseña ni cifrado: cualquiera en tu Wi-Fi puede conectarse a la app. Úsalo en una red de confianza.
+- Usa el banco de filtros del original, no una FFT. `tests/compare.sh` lo compara con el código original.
+- Se redibuja cada 16 ms en vez de cada 48, con los mismos tiempos de caída y promedio.
+- No lee presets guardados con el VST2 original, y no está *Use presets to manage display size*: la app siempre usa la pantalla completa.
+
+## Compilar
+
+- Plugin: `cmake -B build && cmake --build build --config Release`
+- iPad: con [Theos](https://theos.dev) y la iPhoneOS9.3.sdk, `python3 ipad/fix-sdk.py $THEOS/sdks/iPhoneOS9.3.sdk` una vez y luego `make -C ipad package FINALPACKAGE=1`
+- Android: `cd android && ./gradlew assembleRelease`
+
+GitHub Actions compila todo en cada push. El protocolo está descrito en `plugin/src/Link.h`.
+
+## Créditos y licencia
+
+Basado en el [Seven Phases Spectrum Analyzer](https://github.com/netphoria/spectrum-analyzer) de Max Mikhailov (MIT). El código de aquí también es MIT. El plugin compilado enlaza [JUCE 8](https://juce.com) bajo AGPLv3, así que el binario se distribuye con esas condiciones.
+
+Es gratis. Las donaciones son opcionales y no desbloquean nada. No tiene relación con Apple ni con Image-Line.
