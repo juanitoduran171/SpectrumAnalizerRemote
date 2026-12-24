@@ -34,7 +34,6 @@ def diagnose():
     for f in (pathlib.Path(os.environ['APPDATA']) / 'Winamp' / 'winamp.ini', pathlib.Path(sys.argv[2]).parent / 'winamp.ini', pathlib.Path(sys.argv[2]).parent / 'paths.ini'):
         if f.exists(): say(f'{f}: ' + ' | '.join(f.read_text(errors="replace").splitlines())[:900])
 
-os.environ['REMOTE_ANALYZER_LOG'] = os.path.abspath('ra.log')
 server = socket.create_server(('0.0.0.0', 7700))
 server.settimeout(45)
 app = subprocess.Popen([sys.argv[2], os.path.abspath('tone.wav')] if real else sys.argv[1:3], stdout=subprocess.PIPE, text=True)
@@ -67,8 +66,14 @@ def pass_setup():
         if pick: u.PostMessageW(pick[1], 0x00F5, 0, 0) # BM_CLICK
     say('asistente: ' + ', '.join(log)[:600])
 
-if real:
+if real: # el asistente relanza Winamp: se cierra todo y se abre uno solo
     pass_setup()
+    subprocess.run(['taskkill', '/f', '/im', 'winamp.exe'], capture_output=True)
+    time.sleep(2)
+    server.close() # olvida las conexiones de los anteriores
+    server = socket.create_server(('0.0.0.0', 7700))
+    server.settimeout(45)
+    app = subprocess.Popen([sys.argv[2], os.path.abspath('tone.wav')], stdout=subprocess.PIPE, text=True)
 try:
     try:
         s, _ = server.accept()
@@ -77,9 +82,6 @@ try:
         if app.poll() is not None: say(app.stdout.read())
         if real: diagnose()
         raise
-    if real: # el asistente se come la canción de la línea de órdenes
-        time.sleep(3)
-        subprocess.Popen([sys.argv[2], os.path.abspath('tone.wav')])
     s.settimeout(3)
     data, state, seen = b'', None, []
     end = time.time() + 20
@@ -102,7 +104,6 @@ try:
         u = ctypes.windll.user32
         w = u.FindWindowW('Winamp v1.x', None)
         ask = lambda i, v=0: u.SendMessageW(w, 0x400, v, i)
-        for l in open('ra.log', errors='replace').read().splitlines()[-3:]: say(l)
         say(f'Winamp: reproduciendo={ask(104)} posición={ask(105)} ms, lista={ask(124)}, pista={ask(105, 1)} s')
     first = [t for t, f, db in seen if 850 < f < 1180 and db > -30]
     assert first, 'no se ve el tono de 1 kHz'
