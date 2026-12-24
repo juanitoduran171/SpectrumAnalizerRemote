@@ -135,7 +135,11 @@
     [super viewDidLayoutSubviews];
     const CGSize s = self.view.bounds.size;
     _panel.frame = CGRectMake(s.width - 340, 0, 340, s.height);
-    _bar.center = CGPointMake(_panel.hidden ? s.width / 2 : (s.width - 340) / 2, s.height - 58);
+    // En vertical, con el panel abierto, no cabe entera: se encoge y se va el texto de estado.
+    const CGFloat room = _panel.hidden ? s.width : s.width - 340, w = MIN(640, room - 16);
+    _bar.bounds = CGRectMake(0, 0, w, 50);
+    _bar.center = CGPointMake(room / 2, s.height - 58);
+    _status.hidden = w < 640;
     _backgroundDirty = _dirty = YES;
 }
 

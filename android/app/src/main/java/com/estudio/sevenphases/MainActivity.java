@@ -191,6 +191,7 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
         b.bottomMargin = dp(30) + (open && !wide ? ph : 0);
         b.rightMargin = open && wide ? pw : 0;
         bar.setLayoutParams(b);
+        bar.setTranslationX(b.rightMargin / 2f); // el margen limita el ancho; así queda centrada en lo que sobra
     }
 
     private void toggleBar() {
