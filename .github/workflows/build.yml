@@ -8,6 +8,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Probar instalar-ipad.cmd (ssh y scp simulados)
+        shell: cmd
+        run: tests\instalar-ipad.cmd
       - run: cmake -B build -A x64
       - run: cmake --build build --config Release --target SevenPhasesRemote_VST3 --parallel
       - uses: actions/upload-artifact@v4
@@ -64,6 +67,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: repo
       - uses: actions/download-artifact@v4
       - name: Publicar
         env:
@@ -72,5 +78,6 @@ jobs:
           mkdir out
           (cd Remote-Analyzer-VST3-Windows && zip -qr "../out/Remote-Analyzer-Windows-VST3.zip" .)
           cp Remote-Analyzer-iPad-deb/*.deb out/
+          cp repo/ipad/instalar-ipad.cmd out/
           cp Remote-Analyzer-Android-apk/*.apk "out/Remote-Analyzer-Android-$GITHUB_REF_NAME.apk"
           gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Remote Analyzer $GITHUB_REF_NAME" --generate-notes

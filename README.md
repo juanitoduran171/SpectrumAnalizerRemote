@@ -34,7 +34,9 @@ Open the `.apk` on the device and allow installing apps from that source. If an 
 
 ### 2b. The app on iPad
 
-With OpenSSH installed on the iPad, run these from the folder that has the `.deb` (replace `IPAD_IP`):
+With OpenSSH installed on the iPad, put [`instalar-ipad.cmd`](ipad/instalar-ipad.cmd) next to the `.deb` and double-click it. It installs, updates or uninstalls (its prompts are in Spanish). There is no X on the icon because the app is a system package.
+
+To do it by hand, run these from the folder that has the `.deb` (replace `IPAD_IP`):
 
 ```
 scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.3.0_iphoneos-arm.deb root@IPAD_IP:/var/root/
