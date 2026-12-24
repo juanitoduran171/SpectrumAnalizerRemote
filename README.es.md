@@ -39,11 +39,11 @@ Con OpenSSH instalado en el iPad, pon [`instalar-ipad.cmd`](ipad/instalar-ipad.c
 Para hacerlo a mano, ejecuta esto desde la carpeta donde está el `.deb` (cambia `IP_DEL_IPAD`):
 
 ```
-scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.3.0_iphoneos-arm.deb root@IP_DEL_IPAD:/var/root/
+scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.3.1_iphoneos-arm.deb root@IP_DEL_IPAD:/var/root/
 ```
 
 ```
-ssh -oHostKeyAlgorithms=+ssh-rsa root@IP_DEL_IPAD "dpkg -i /var/root/com.estudio.sevenphases_0.3.0_iphoneos-arm.deb"
+ssh -oHostKeyAlgorithms=+ssh-rsa root@IP_DEL_IPAD "dpkg -i /var/root/com.estudio.sevenphases_0.3.1_iphoneos-arm.deb"
 ```
 
 ## Uso

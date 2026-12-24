@@ -1,6 +1,6 @@
 Package: com.estudio.sevenphases
 Name: Remote Analyzer
-Version: 0.3.0
+Version: 0.3.1
 Architecture: iphoneos-arm
 Description: Analizador de espectro remoto para el plugin Remote Analyzer
 Maintainer: Estudio

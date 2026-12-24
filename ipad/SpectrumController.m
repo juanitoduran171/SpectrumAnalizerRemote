@@ -21,6 +21,8 @@
     SphLayout _layout;
     SettingsPanel *_panel;
     UIView *_bar, *_notice;
+    int _drawn, _fps;
+    CFTimeInterval _fpsFrom;
     UIButton *_freeze;
     UILabel *_status, *_readout, *_waiting, *_battery;
 }
@@ -128,6 +130,7 @@
     _status.textAlignment = NSTextAlignmentRight;
     _status.textColor = [UIColor colorWithWhite:.75 alpha:1];
     _status.font = [UIFont systemFontOfSize:15];
+    _status.adjustsFontSizeToFitWidth = YES;
     [_bar addSubview:_status];
     _bar.hidden = YES;
     [self.view addSubview:_bar];
@@ -138,11 +141,8 @@
     [super viewDidLayoutSubviews];
     const CGSize s = self.view.bounds.size;
     _panel.frame = CGRectMake(s.width - 340, 0, 340, s.height);
-    // En vertical, con el panel abierto, no cabe entera: se encoge y se va el texto de estado.
-    const CGFloat room = _panel.hidden ? s.width : s.width - 340, w = MIN(640, room - 16);
-    _bar.bounds = CGRectMake(0, 0, w, 50);
+    const CGFloat room = _panel.hidden ? s.width : s.width - 340;
     _bar.center = CGPointMake(room / 2, s.height - 58);
-    _status.hidden = w < 640;
     _notice.center = CGPointMake(room / 2, s.height / 2 - 40);
     _backgroundDirty = _dirty = YES;
 }
@@ -186,37 +186,32 @@
     [self updateBattery];
 }
 
-// Arriba a la izquierda, en la franja libre sobre la rejilla.
-- (void)updateBattery
+// nil si está apagado o no se sabe.
+- (NSString *)batteryText:(UIColor **)color
 {
     UIDevice *d = [UIDevice currentDevice];
-    const float level = d.batteryLevel; // -1 si no se sabe
-    _battery.hidden = !d.batteryMonitoringEnabled || level < 0;
-    if (_battery.hidden)
-        return;
+    const float level = d.batteryLevel;
+    if (!d.batteryMonitoringEnabled || level < 0)
+        return nil;
     const BOOL plugged = d.batteryState == UIDeviceBatteryStateCharging || d.batteryState == UIDeviceBatteryStateFull;
-    const BOOL low = level <= .2f && !plugged;
-    _battery.text = [NSString stringWithFormat:@"%@%d%%", plugged ? @"\u26A1\uFE0E" : @"", (int) lroundf(level * 100)];
-    _battery.textColor = low ? [UIColor redColor]
+    *color = level <= .2f && !plugged ? [UIColor redColor]
         : _remote.hasState ? SphColor(_state.colors[gridLabelColor] | 0xff000000) : [UIColor lightGrayColor];
-    [_battery sizeToFit];
-    _battery.frame = CGRectMake(_layout.x > 0 ? _layout.x : 34, 0, _battery.bounds.size.width, 16);
+    return [NSString stringWithFormat:@"%@%d%%", plugged ? @"\u26A1\uFE0E" : @"", (int) lroundf(level * 100)];
 }
 
-static NSString *own_ip(void)
+// Con espectro en pantalla va dentro del fondo (drawBackground): cualquier vista
+// visible encima del GLKView obliga al iPad 2 a recomponer la pantalla en cada cuadro.
+- (void)updateBattery
 {
-    NSString *ip = nil;
-    struct ifaddrs *all = NULL;
-    if (getifaddrs(&all))
-        return nil;
-    for (struct ifaddrs *a = all; a; a = a->ifa_next)
-        if (a->ifa_addr && a->ifa_addr->sa_family == AF_INET && !strcmp(a->ifa_name, "en0")) {
-            char text[INET_ADDRSTRLEN];
-            if (inet_ntop(AF_INET, &((struct sockaddr_in *) a->ifa_addr)->sin_addr, text, sizeof text))
-                ip = @(text);
-        }
-    freeifaddrs(all);
-    return ip;
+    UIColor *color = nil;
+    NSString *text = [self batteryText:&color];
+    _battery.hidden = !text || _remote.hasState;
+    _battery.text = text;
+    _battery.textColor = color;
+    [_battery sizeToFit];
+    _battery.frame = CGRectMake(34, 0, _battery.bounds.size.width, 16);
+    if (_remote.hasState)
+        _backgroundDirty = _dirty = YES;
 }
 
 // Sin conexión: qué hacer y la IP en grande, encima del último espectro.
@@ -262,6 +257,11 @@ static NSString *own_ip(void)
 - (void)toggleBar
 {
     _bar.hidden = !_bar.hidden;
+    if (!_bar.hidden) { // fps de antes de abrirla: la barra misma frena el dibujo
+        [self updateStatus];
+        if (_remote.peer)
+            _status.text = [_status.text stringByAppendingFormat:@" · %d fps", _fps];
+    }
     if (_bar.hidden && !_panel.hidden)
         [self togglePanel];
 }
@@ -301,6 +301,11 @@ static NSString *own_ip(void)
 
 - (void)step
 {
+    if (_link.timestamp - _fpsFrom >= 1) {
+        _fps = (int) lround(_drawn / (_link.timestamp - _fpsFrom));
+        _fpsFrom = _link.timestamp;
+        _drawn = 0;
+    }
     if (!_ready || !_remote.hasState)
         return;
     SphFrame f;
@@ -314,9 +319,10 @@ static NSString *own_ip(void)
     if (_backgroundDirty) {
         _backgroundDirty = NO;
         [self drawBackground];
-        [self updateBattery]; // sigue el color y la posición de la rejilla
+        _battery.hidden = YES;
     }
     [_gl display];
+    _drawn++;
 }
 
 - (void)glkView:(GLKView *)view drawInRect:(CGRect)rect
@@ -403,6 +409,11 @@ static void draw_text(NSString *text, CGFloat x, CGFloat y, int align, NSDiction
         draw_text(text, l.x + l.w + 6, y, -1, style);
     }
     CGContextStrokePath(g);
+
+    UIColor *batteryColor = nil;
+    NSString *battery = [self batteryText:&batteryColor];
+    if (battery)
+        draw_text(battery, l.x, 8, -1, @{NSFontAttributeName: [UIFont boldSystemFontOfSize:12], NSForegroundColorAttributeName: batteryColor});
     UIGraphicsPopContext();
 
     [EAGLContext setCurrentContext:_gl.context];
