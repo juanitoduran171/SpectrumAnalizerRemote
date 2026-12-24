@@ -80,4 +80,7 @@ jobs:
           cp Remote-Analyzer-iPad-deb/*.deb out/
           cp repo/ipad/instalar-ipad.cmd out/
           cp Remote-Analyzer-Android-apk/*.apk "out/Remote-Analyzer-Android-$GITHUB_REF_NAME.apk"
-          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Remote Analyzer $GITHUB_REF_NAME" --generate-notes
+          # La versión puede venir ya creada desde la web de GitHub.
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Remote Analyzer $GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" out/* --clobber --repo "$GITHUB_REPOSITORY"
