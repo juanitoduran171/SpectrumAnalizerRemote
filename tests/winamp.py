@@ -37,6 +37,37 @@ def diagnose():
 server = socket.create_server(('0.0.0.0', 7700))
 server.settimeout(45)
 app = subprocess.Popen([sys.argv[2], os.path.abspath('tone.wav')] if real else sys.argv[1:3], stdout=subprocess.PIPE, text=True)
+def pass_setup():
+    """Pulsa Next/Finish en el asistente de primer uso de Winamp."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    u.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    kind = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def text(h):
+        b = ctypes.create_unicode_buffer(200); u.GetWindowTextW(h, b, 200); return b.value.replace('&', '')
+    log = []
+    for _ in range(25):
+        time.sleep(1)
+        dialogs, buttons = [], []
+        def top(h, _):
+            if u.IsWindowVisible(h) and 'Setup' in text(h) and 'Winamp' in text(h): dialogs.append(h)
+            return True
+        u.EnumWindows(kind(top), 0)
+        if not dialogs:
+            if log: break
+            continue
+        def child(h, _):
+            if u.IsWindowVisible(h) and u.IsWindowEnabled(h) and text(h): buttons.append((text(h), h))
+            return True
+        u.EnumChildWindows(dialogs[0], kind(child), 0)
+        pick = next((b for want in ('Finish', 'Next', 'OK', 'Close') for b in buttons if b[0].strip(' >').startswith(want)), None)
+        log.append(pick[0] if pick else str([b[0] for b in buttons]))
+        if pick: u.PostMessageW(pick[1], 0x00F5, 0, 0) # BM_CLICK
+    say('asistente: ' + ', '.join(log)[:600])
+
+if real:
+    pass_setup()
 try:
     try:
         s, _ = server.accept()
