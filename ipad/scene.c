@@ -186,7 +186,7 @@ static void draw_curve(const SphState *s, const SphLayout *l, const float *level
     glDrawArrays(GL_TRIANGLE_STRIP, 0, count * 2);
 }
 
-void sph_gl_draw(const SphState *s, const SphLayout *l, const SphFrame *f, unsigned texture, int scale)
+void sph_gl_draw(const SphState *s, const SphLayout *l, const SphFrame *f, unsigned texture, float scale)
 {
     static const float quad[4][2] = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
     const int *o = s->values;
@@ -210,8 +210,8 @@ void sph_gl_draw(const SphState *s, const SphLayout *l, const SphFrame *f, unsig
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_SCISSOR_TEST);
-    glScissor((l->x + PAD) * scale, (l->height - l->y - l->h + PAD) * scale,
-              (l->w - PAD * 2 + 1) * scale, (l->h - PAD * 2) * scale);
+    glScissor((GLint) ((l->x + PAD) * scale), (GLint) ((l->height - l->y - l->h + PAD) * scale),
+              (GLsizei) ((l->w - PAD * 2 + 1) * scale), (GLsizei) ((l->h - PAD * 2) * scale));
     glUseProgram(flat);
     glUniform2f(flatSize, 2.f / l->width, 2.f / l->height);
 

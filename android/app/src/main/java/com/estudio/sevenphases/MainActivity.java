@@ -1,0 +1,310 @@
+package com.estudio.sevenphases;
+
+import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.net.wifi.WifiManager;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Choreographer;
+import android.view.GestureDetector;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.SocketException;
+import java.util.Collections;
+import java.util.Locale;
+import org.json.JSONObject;
+
+public final class MainActivity extends Activity implements Remote.Listener, Choreographer.FrameCallback {
+    private final Remote remote = new Remote();
+    private FrameLayout root;
+    private SpectrumView spectrum;
+    private SettingsPanel panel;
+    private LinearLayout bar;
+    private Button freeze;
+    private TextView status, readout, waiting, battery;
+    private SharedPreferences device;
+    private int batteryLevel = -1;
+    private boolean plugged;
+    private JSONObject shownTables;
+    private WifiManager.MulticastLock multicast;
+    private WifiManager.WifiLock wifi;
+    private boolean running, measuring;
+    private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            int scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100), level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            batteryLevel = level < 0 || scale <= 0 ? -1 : Math.round(level * 100f / scale);
+            plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0;
+            showBattery();
+        }
+    };
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        device = getSharedPreferences("device", MODE_PRIVATE);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        spectrum = new SpectrumView(this);
+        root.addView(spectrum);
+
+        waiting = text(18, 0xffcccccc);
+        waiting.setGravity(Gravity.CENTER);
+        waiting.setPadding(dp(24), dp(24), dp(24), dp(24));
+        root.addView(waiting, new FrameLayout.LayoutParams(-1, -1));
+
+        readout = text(16, Color.WHITE);
+        readout.setTypeface(Typeface.DEFAULT_BOLD);
+        readout.setPadding(dp(10), dp(4), dp(10), dp(4));
+        readout.setVisibility(View.GONE);
+        root.addView(readout, new FrameLayout.LayoutParams(-2, -2));
+
+        battery = text(0, 0xffbfbfbf);
+        battery.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        battery.setTypeface(Typeface.DEFAULT_BOLD);
+        FrameLayout.LayoutParams corner = new FrameLayout.LayoutParams(-2, dp(16));
+        corner.leftMargin = dp(36);
+        battery.setGravity(Gravity.CENTER_VERTICAL);
+        battery.setIncludeFontPadding(false);
+        root.addView(battery, corner);
+
+        panel = new SettingsPanel(this, remote, device, this::applyDevice);
+        panel.setVisibility(View.GONE);
+        root.addView(panel);
+        buildBar();
+        setContentView(root);
+
+        final GestureDetector gestures = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent e) { return true; }
+            @Override public boolean onSingleTapConfirmed(MotionEvent e) { toggleBar(); return true; }
+            @Override public boolean onDoubleTap(MotionEvent e) { remote.send("op", "reset"); return true; }
+            @Override public void onLongPress(MotionEvent e) { measuring = true; measure(e); }
+        });
+        spectrum.setOnTouchListener((v, e) -> {
+            gestures.onTouchEvent(e);
+            if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                measuring = false;
+                readout.setVisibility(View.GONE);
+            } else if (measuring) measure(e);
+            return true;
+        });
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) root.post(this::place);
+        });
+
+        WifiManager w = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (w != null) {
+            // Sin esto muchos teléfonos descartan la pregunta "¿dónde estás?" del plugin.
+            multicast = w.createMulticastLock("sevenphases");
+            multicast.setReferenceCounted(false);
+            wifi = w.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                    : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "sevenphases");
+            wifi.setReferenceCounted(false);
+        }
+        remote.listener = this;
+        applyDevice();
+    }
+
+    private void applyDevice() {
+        int flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        if (device.getBoolean(SettingsPanel.KEEP_AWAKE, true)) getWindow().addFlags(flag);
+        else getWindow().clearFlags(flag);
+        showBattery();
+    }
+
+    private void showBattery() {
+        boolean show = batteryLevel >= 0 && device.getBoolean(SettingsPanel.SHOW_BATTERY, true);
+        battery.setVisibility(show ? View.VISIBLE : View.GONE);
+        battery.setText((plugged ? "\u26A1\uFE0E" : "") + batteryLevel + "%");
+        battery.setTextColor(batteryLevel <= 20 && !plugged ? 0xffff4040
+                : remote.hasState ? remote.colors[Remote.GRID_LABEL] | 0xff000000 : 0xffbfbfbf);
+    }
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private TextView text(float size, int color) {
+        TextView t = new TextView(this);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        return t;
+    }
+
+    private void buildBar() {
+        bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(0xeb171717);
+        bar.setPadding(dp(6), dp(2), dp(12), dp(2));
+        bar.setClickable(true);
+        Button[] b = new Button[3];
+        int[] titles = {R.string.settings, R.string.freeze, R.string.reset};
+        for (int i = 0; i < 3; i++) {
+            b[i] = new Button(this, null, android.R.attr.borderlessButtonStyle);
+            b[i].setText(titles[i]);
+            b[i].setAllCaps(false);
+            b[i].setTextColor(0xff4099ff);
+            b[i].setTextSize(16);
+            b[i].setMinWidth(0);
+            b[i].setMinimumWidth(0);
+            bar.addView(b[i]);
+        }
+        b[0].setOnClickListener(v -> togglePanel());
+        freeze = b[1];
+        freeze.setOnClickListener(v -> {
+            spectrum.frozen = !spectrum.frozen;
+            freeze.setText(spectrum.frozen ? R.string.resume : R.string.freeze);
+        });
+        b[2].setOnClickListener(v -> remote.send("op", "reset"));
+        status = text(13, 0xffbfbfbf);
+        status.setPadding(dp(8), 0, 0, 0);
+        status.setMaxWidth(dp(110));
+        bar.addView(status);
+        bar.setVisibility(View.GONE);
+        root.addView(bar, new FrameLayout.LayoutParams(-2, -2));
+    }
+
+    /** En horizontal el panel va al lado; en vertical, debajo, para seguir viendo el espectro. */
+    private void place() {
+        int w = root.getWidth(), h = root.getHeight();
+        boolean wide = w > h, open = panel.getVisibility() == View.VISIBLE;
+        int pw = wide ? Math.min(dp(340), w / 2) : w, ph = wide ? h : h * 55 / 100;
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(pw, ph);
+        p.gravity = wide ? Gravity.END : Gravity.BOTTOM;
+        panel.setLayoutParams(p);
+
+        FrameLayout.LayoutParams b = new FrameLayout.LayoutParams(-2, -2);
+        b.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        b.bottomMargin = dp(30) + (open && !wide ? ph : 0);
+        b.rightMargin = open && wide ? pw : 0;
+        bar.setLayoutParams(b);
+    }
+
+    private void toggleBar() {
+        boolean show = bar.getVisibility() != View.VISIBLE;
+        bar.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show && panel.getVisibility() == View.VISIBLE) togglePanel();
+    }
+
+    private void togglePanel() {
+        panel.hideKeyboard();
+        panel.setVisibility(panel.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+        place();
+    }
+
+    @Override public void onBackPressed() {
+        if (panel.getVisibility() == View.VISIBLE) togglePanel();
+        else super.onBackPressed();
+    }
+
+    private void measure(MotionEvent e) {
+        float s = spectrum.scale;
+        int w = (int) (spectrum.getWidth() / s), h = (int) (spectrum.getHeight() / s);
+        float x = e.getX() / s, y = e.getY() / s;
+        int[] r = new int[4];
+        if (remote.hasState) Native.layout(w, h, r);
+        if (x < r[0] || y < r[1] || x > r[0] + r[2] || y > r[1] + r[3]) {
+            readout.setVisibility(View.GONE);
+            return;
+        }
+        readout.setText(String.format(Locale.US, "%.0f Hz, %.1f dB", Native.xFreq(w, h, x), Native.yLevel(w, h, y)));
+        readout.setBackgroundColor(remote.colors[Remote.GRID_LABEL]);
+        readout.setTextColor(remote.colors[Remote.BKG_BOTTOM] | 0xff000000);
+        readout.setVisibility(View.VISIBLE);
+        readout.measure(0, 0);
+        int rw = readout.getMeasuredWidth();
+        readout.setTranslationX(Math.max(0, Math.min(root.getWidth() - rw, e.getX() - rw / 2f)));
+        readout.setTranslationY(e.getY() < dp(100) ? e.getY() + dp(50) : e.getY() - dp(80));
+    }
+
+    // -----------------------------------------------------------------------
+
+    @Override protected void onStart() {
+        super.onStart();
+        Native.listener = remote;
+        if (multicast != null) multicast.acquire();
+        if (wifi != null) wifi.acquire();
+        running = true;
+        listen();
+        registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        spectrum.onResume();
+        Choreographer.getInstance().postFrameCallback(this);
+        connectionChanged();
+    }
+
+    private void listen() {
+        if (running && !Native.start()) root.postDelayed(this::listen, 1000);
+    }
+
+    @Override protected void onStop() {
+        running = false;
+        Choreographer.getInstance().removeFrameCallback(this);
+        spectrum.onPause();
+        Native.stop();
+        unregisterReceiver(batteryReceiver);
+        if (multicast != null) multicast.release();
+        if (wifi != null) wifi.release();
+        super.onStop();
+    }
+
+    @Override public void doFrame(long time) {
+        if (!running) return;
+        if (Native.hasFrame()) spectrum.requestRender();
+        Choreographer.getInstance().postFrameCallback(this);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    @Override public void stateChanged() {
+        if (shownTables != remote.tables && remote.tables != null) {
+            shownTables = remote.tables;
+            panel.rebuild();
+        }
+        panel.refresh();
+        spectrum.update(remote);
+        showBattery();
+        connectionChanged();
+    }
+
+    @Override public void connectionChanged() {
+        String ip = ownIp();
+        status.setText(remote.peer != null ? remote.peer : getString(R.string.offline));
+        waiting.setVisibility(remote.hasState ? View.GONE : View.VISIBLE);
+        waiting.setText(ip != null ? getString(R.string.waiting, ip)
+                : getString(R.string.no_wifi));
+        root.setForeground(remote.hasState && remote.peer == null ? new android.graphics.drawable.ColorDrawable(0x80000000) : null);
+    }
+
+    private static String ownIp() {
+        String found = null;
+        try {
+            for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                String name = n.getName();
+                if (!n.isUp() || n.isLoopback() || name.startsWith("rmnet") || name.startsWith("tun")) continue; // datos móviles, VPN
+                for (InetAddress a : Collections.list(n.getInetAddresses()))
+                    if (a instanceof Inet4Address && (found == null || name.startsWith("wlan"))) found = a.getHostAddress();
+            }
+        } catch (SocketException e) {
+            return null;
+        }
+        return found;
+    }
+}

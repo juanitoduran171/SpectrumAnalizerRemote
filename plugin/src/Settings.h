@@ -70,6 +70,9 @@ constexpr Preset presets[] =
     { ".2 Long RMS, Fast Peak", { 2, 0, 15, 1, 6000, 1, 2, 1, 0,    0, 15, 1, 2, -3, 48,  6, 1, 2, 0 } },
     { "Broken Pixels", { 3, 0, 12, 1,  500, 0, 4, 1, 0, 4000, 48, 0, 4, -3, 54, 12, 1, 2, 0 } },
     { "Modern Fill Me", { 2, 0, 24, 1, 4000, 2, 2, 1, 0,    0, 12, 2, 2, -2, 52,  5, 0, 2, 3 } },
+
+    // Añadido en este port: parecido al analizador de Logic.
+    { "Logic", { 2, 1, 15, 0, 3000, 1, 3, 0, 0, 2000,  3, 1, 2,  5, 51,  5, 1, 0, 0 } },
 };
 constexpr int presetsCount = int (sizeof presets / sizeof *presets);
 

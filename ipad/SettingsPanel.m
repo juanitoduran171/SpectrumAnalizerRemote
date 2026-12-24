@@ -5,6 +5,8 @@ UIColor *SphColor(uint32_t c)
     return [UIColor colorWithRed:(c >> 16 & 255) / 255. green:(c >> 8 & 255) / 255. blue:(c & 255) / 255. alpha:(c >> 24) / 255.];
 }
 
+NSString *const SphKeepAwake = @"keepAwake", *const SphShowBattery = @"showBattery";
+
 static const CGFloat Margin = 16;
 
 // ---------------------------------------------------------------------------
@@ -38,7 +40,8 @@ static const CGFloat Margin = 16;
     _name = [[UILabel alloc] initWithFrame:CGRectMake(Margin, 6, w * .6, 24)];
     _name.textColor = [UIColor whiteColor];
     _name.font = [UIFont systemFontOfSize:15];
-    _name.text = t[@"label"];
+    _name.text = L(t[@"label"]);
+    _name.adjustsFontSizeToFitWidth = YES;
     [self addSubview:_name];
     CGFloat height = 72;
 
@@ -50,7 +53,10 @@ static const CGFloat Margin = 16;
         _name.center = CGPointMake(_name.center.x, 21);
         height = 42;
     } else if ([_unit rangeOfString:@", "].length) {
-        _choice = [[UISegmentedControl alloc] initWithItems:[_unit componentsSeparatedByString:@", "]];
+        NSMutableArray *names = [NSMutableArray new];
+        for (NSString *n in [_unit componentsSeparatedByString:@", "])
+            [names addObject:L(n)];
+        _choice = [[UISegmentedControl alloc] initWithItems:names];
         _choice.frame = CGRectMake(Margin, 34, w, 30);
         [_choice addTarget:self action:@selector(chosen) forControlEvents:UIControlEventValueChanged];
         [self addSubview:_choice];
@@ -147,7 +153,7 @@ static const CGFloat Margin = 16;
         _remote = remote;
         self.backgroundColor = [UIColor colorWithWhite:.09 alpha:.96];
         self.tintColor = [UIColor colorWithRed:.25 green:.6 blue:1 alpha:1];
-        _tabs = [[UISegmentedControl alloc] initWithItems:@[@"Presets", @"Settings", @"Colors"]];
+        _tabs = [[UISegmentedControl alloc] initWithItems:@[L(@"Presets"), L(@"Settings"), L(@"Colors")]];
         _tabs.frame = CGRectMake(Margin, 14, 340 - 2 * Margin, 32);
         _tabs.selectedSegmentIndex = 1;
         [_tabs addTarget:self action:@selector(tabChanged) forControlEvents:UIControlEventValueChanged];
@@ -186,7 +192,7 @@ static const CGFloat Margin = 16;
     UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(Margin, y + 10, 300, 20)];
     l.font = [UIFont boldSystemFontOfSize:13];
     l.textColor = [UIColor colorWithWhite:.55 alpha:1];
-    l.text = text.uppercaseString;
+    l.text = L(text).uppercaseString;
     return l;
 }
 
@@ -195,6 +201,7 @@ static const CGFloat Margin = 16;
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     b.frame = frame;
     b.titleLabel.font = [UIFont systemFontOfSize:16];
+    b.titleLabel.adjustsFontSizeToFitWidth = YES;
     b.backgroundColor = [UIColor colorWithWhite:.18 alpha:1];
     b.layer.cornerRadius = 6;
     [b setTitle:title forState:UIControlStateNormal];
@@ -215,7 +222,7 @@ static const CGFloat Margin = 16;
 
     // Presets
     CGFloat y = 4;
-    NSArray *presets = [@[@"Default"] arrayByAddingObjectsFromArray:_remote.tables[@"presets"] ?: @[]];
+    NSArray *presets = [@[L(@"Default")] arrayByAddingObjectsFromArray:_remote.tables[@"presets"] ?: @[]];
     for (NSUInteger i = 0; i < presets.count; i++, y += 50) {
         UIButton *b = [self button:presets[i] frame:CGRectMake(Margin, y, w, 42) action:@selector(preset:)];
         b.tag = (NSInteger) i;
@@ -225,7 +232,7 @@ static const CGFloat Margin = 16;
     keep.numberOfLines = 2;
     keep.font = [UIFont systemFontOfSize:15];
     keep.textColor = [UIColor whiteColor];
-    keep.text = @"Keep current colors when loading presets";
+    keep.text = L(@"Keep current colors when loading presets");
     _keep = [UISwitch new];
     _keep.center = CGPointMake(width - Margin - _keep.bounds.size.width / 2, y + 32);
     [_keep addTarget:self action:@selector(keepChanged) forControlEvents:UIControlEventValueChanged];
@@ -235,6 +242,23 @@ static const CGFloat Margin = 16;
 
     // Settings, agrupados como el diálogo original
     y = 0;
+    [_page[1] addSubview:[self header:@"This device" at:y]];
+    y += 34;
+    NSArray *prefs = @[SphKeepAwake, SphShowBattery], *titles = @[@"Keep screen on", @"Show battery"];
+    for (NSUInteger i = 0; i < prefs.count; i++) {
+        ParamRow *row = [[ParamRow alloc] initWithTable:@{@"label": titles[i], @"unit": @"bool", @"max": @1} index:-1 width:width];
+        row.frame = CGRectOffset(row.bounds, 0, y);
+        row.value = [[NSUserDefaults standardUserDefaults] boolForKey:prefs[i]];
+        NSString *key = prefs[i];
+        __weak SettingsPanel *me = self;
+        row.changed = ^(int v) {
+            [[NSUserDefaults standardUserDefaults] setBool:v != 0 forKey:key];
+            if (me.onDevicePrefs)
+                me.onDevicePrefs();
+        };
+        y += row.bounds.size.height;
+        [_page[1] addSubview:row];
+    }
     _rows = [NSMutableArray new];
     NSArray *params = _remote.tables[@"params"];
     __weak SettingsPanel *weak = self;
@@ -252,7 +276,7 @@ static const CGFloat Margin = 16;
             [_rows addObject:row];
         }
     }
-    [_page[1] addSubview:[self button:@"Save as Default" frame:CGRectMake(Margin, y + 14, w, 42) action:@selector(saveDefault)]];
+    [_page[1] addSubview:[self button:L(@"Save as Default") frame:CGRectMake(Margin, y + 14, w, 42) action:@selector(saveDefault)]];
     _page[1].contentSize = CGSizeMake(width, y + 76);
 
     // Colors
@@ -261,7 +285,7 @@ static const CGFloat Margin = 16;
     NSArray *names = _remote.tables[@"colors"];
     for (int i = 0; i < colorsCount && i < (int) names.count; i++) {
         const CGFloat bw = (w - 10) / 2;
-        UIButton *b = [self button:names[i] frame:CGRectMake(Margin + (i & 1) * (bw + 10), y, bw, 40) action:@selector(pickWell:)];
+        UIButton *b = [self button:L(names[i]) frame:CGRectMake(Margin + (i & 1) * (bw + 10), y, bw, 40) action:@selector(pickWell:)];
         b.titleLabel.font = [UIFont systemFontOfSize:14];
         b.tag = i;
         [_page[2] addSubview:b];
@@ -269,7 +293,7 @@ static const CGFloat Margin = 16;
         if (i & 1)
             y += 48;
     }
-    NSArray *mix = @[@"R", @"G", @"B", @"Opacity"];
+    NSArray *mix = @[@"R", @"G", @"B", L(@"Opacity")];
     for (int i = 0; i < 4; i++, y += 40) {
         UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(Margin, y, 60, 36)];
         l.text = mix[i];
@@ -295,8 +319,8 @@ static const CGFloat Margin = 16;
     _schemeName.returnKeyType = UIReturnKeyDone;
     _schemeName.delegate = self;
     [_page[2] addSubview:_schemeName];
-    [_page[2] addSubview:[self button:@"Save" frame:CGRectMake(width - Margin - 140, y, 66, 40) action:@selector(saveScheme)]];
-    [_page[2] addSubview:[self button:@"Delete" frame:CGRectMake(width - Margin - 66, y, 66, 40) action:@selector(deleteScheme)]];
+    [_page[2] addSubview:[self button:L(@"Save") frame:CGRectMake(width - Margin - 140, y, 66, 40) action:@selector(saveScheme)]];
+    [_page[2] addSubview:[self button:L(@"Delete") frame:CGRectMake(width - Margin - 66, y, 66, 40) action:@selector(deleteScheme)]];
     _schemeTop = y + 50;
     _schemeList = nil;
     _shownSchemes = nil;
@@ -386,8 +410,8 @@ static const CGFloat Margin = 16;
     [_remote send:@{@"op": @"scheme", @"action": @"load", @"name": _schemeName.text}];
 }
 
-- (void)saveScheme { [self scheme:@"save" exists:@"Ya existe. ¿Reemplazarlo?"]; }
-- (void)deleteScheme { [self scheme:@"delete" exists:@"¿Borrarlo? Los de fábrica vuelven a su versión original."]; }
+- (void)saveScheme { [self scheme:@"save" exists:L(@"It already exists. Replace it?")]; }
+- (void)deleteScheme { [self scheme:@"delete" exists:L(@"Delete it? Factory schemes go back to their original version.")]; }
 
 - (void)scheme:(NSString *)action exists:(NSString *)question
 {
@@ -402,8 +426,8 @@ static const CGFloat Margin = 16;
         return;
     }
     UIAlertController *a = [UIAlertController alertControllerWithTitle:name message:question preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"No" style:UIAlertActionStyleCancel handler:nil]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Sí" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { go(); }]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"No") style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Yes") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { go(); }]];
     [self.window.rootViewController presentViewController:a animated:YES completion:nil];
 }
 

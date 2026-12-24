@@ -43,4 +43,4 @@ double sph_y_level(const SphState *, const SphLayout *, double y);
 int  sph_parse_frame(SphFrame *, const uint8_t *data, unsigned long size); // 0 si es válido
 
 int  sph_gl_init(void);           // 0 si compiló; el contexto debe estar activo
-void sph_gl_draw(const SphState *, const SphLayout *, const SphFrame *, unsigned backgroundTexture, int pixelScale);
+void sph_gl_draw(const SphState *, const SphLayout *, const SphFrame *, unsigned backgroundTexture, float pixelScale);

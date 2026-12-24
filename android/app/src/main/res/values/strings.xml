@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name" translatable="false">Seven Phases</string>
+    <string name="presets">Presets</string>
+    <string name="settings">Settings</string>
+    <string name="colors">Colors</string>
+    <string name="default_preset">Default</string>
+    <string name="keep_colors">Keep current colors when loading presets</string>
+    <string name="save_default">Save as Default</string>
+    <string name="opacity">Opacity</string>
+    <string name="color_scheme">Color Scheme</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="freeze">Freeze</string>
+    <string name="resume">Resume</string>
+    <string name="reset">Reset</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+    <string name="replace_q">It already exists. Replace it?</string>
+    <string name="delete_q">Delete it? Factory schemes go back to their original version.</string>
+    <string name="offline">Not connected</string>
+    <string name="waiting">Waiting for the DAW…\n\nLoad “Seven Phases Remote” on a track.\nThis device’s IP: %1$s</string>
+    <string name="no_wifi">Connect to the same Wi-Fi as the PC.</string>
+    <string name="this_device">This device</string>
+    <string name="keep_awake">Keep screen on</string>
+    <string name="show_battery">Show battery</string>
+    <!-- Nombres que manda el plugin: "inglés=traducción" -->
+    <string-array name="labels">
+    </string-array>
+</resources>

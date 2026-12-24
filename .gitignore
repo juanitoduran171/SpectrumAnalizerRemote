@@ -3,3 +3,7 @@ packages/
 build/
 *.ppm
 __pycache__/
+android/.gradle/
+android/app/build/
+android/app/.cxx/
+android/local.properties

@@ -1,6 +1,6 @@
 Package: com.estudio.sevenphases
 Name: Seven Phases
-Version: 0.1.0
+Version: 0.2.0
 Architecture: iphoneos-arm
 Description: Analizador de espectro remoto para el plugin Seven Phases Remote
 Maintainer: Estudio

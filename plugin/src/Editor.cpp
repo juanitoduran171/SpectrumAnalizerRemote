@@ -1,10 +1,15 @@
 #include "Editor.h"
 
-static juce::String u8 (const char* s) { return juce::String::fromUTF8 (s); }
+// Español o inglés según el idioma de Windows.
+static juce::String tr (const char* english, const char* spanish)
+{
+    static const bool es = juce::SystemStats::getDisplayLanguage().startsWithIgnoreCase ("es");
+    return juce::String::fromUTF8 (es ? spanish : english);
+}
 
 Editor::Editor (Processor& p) : AudioProcessorEditor (p), owner (p)
 {
-    caption.setText (u8 ("IP del iPad (vacío = buscar solo)"), juce::dontSendNotification);
+    caption.setText (tr ("Device IP (empty = find automatically)", "IP del dispositivo (vacío = buscar solo)"), juce::dontSendNotification);
     caption.setColour (juce::Label::textColourId, juce::Colour (0xffa0a0a0));
     address.setText (owner.getManualHost(), false);
     address.setInputRestrictions (64, "0123456789.");
@@ -40,10 +45,10 @@ void Editor::paint (juce::Graphics& g)
     juce::String text;
     switch (shown)
     {
-        case Link::Status::searching:  text = u8 ("Buscando el iPad… abre la app en la misma Wi-Fi"); break;
-        case Link::Status::connecting: text = u8 ("Conectando con ") + host + u8 ("…"); break;
-        case Link::Status::connected:  text = "Conectado a " + host; c = juce::Colour (0xff40c060); break;
-        case Link::Status::busy:       text = u8 ("El iPad está mostrando otra pista"); break;
+        case Link::Status::searching:  text = tr ("Searching… open the app on the same Wi-Fi", "Buscando… abre la app en la misma Wi-Fi"); break;
+        case Link::Status::connecting: text = tr ("Connecting to ", "Conectando con ") + host; break;
+        case Link::Status::connected:  text = tr ("Connected to ", "Conectado a ") + host; c = juce::Colour (0xff40c060); break;
+        case Link::Status::busy:       text = tr ("The device is showing another track", "El dispositivo está mostrando otra pista"); break;
     }
     g.setColour (c);
     g.fillEllipse (20, 60, 12, 12);

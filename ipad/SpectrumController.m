@@ -22,7 +22,7 @@
     SettingsPanel *_panel;
     UIView *_bar;
     UIButton *_freeze;
-    UILabel *_status, *_readout, *_waiting;
+    UILabel *_status, *_readout, *_waiting, *_battery;
 }
 
 - (void)viewDidLoad
@@ -54,6 +54,11 @@
     _readout.hidden = YES;
     [self.view addSubview:_readout];
 
+    [[NSUserDefaults standardUserDefaults] registerDefaults:@{SphKeepAwake: @YES, SphShowBattery: @YES}];
+    _battery = [UILabel new];
+    _battery.font = [UIFont boldSystemFontOfSize:12];
+    [self.view addSubview:_battery];
+
     [self buildBar];
 
     _remote = [Remote new];
@@ -75,6 +80,7 @@
         me->_backgroundDirty = me->_dirty = YES;
         [me updateStatus];
     };
+    _panel.onDevicePrefs = ^{ [weak applyDevicePrefs]; };
     _remote.onConnection = ^{ [weak updateStatus]; };
 
     UITapGestureRecognizer *twice = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(reset)];
@@ -89,6 +95,8 @@
 
     NSNotificationCenter *c = [NSNotificationCenter defaultCenter];
     [c addObserver:self selector:@selector(pause) name:UIApplicationDidEnterBackgroundNotification object:nil];
+    for (NSString *n in @[UIDeviceBatteryLevelDidChangeNotification, UIDeviceBatteryStateDidChangeNotification])
+        [c addObserver:self selector:@selector(updateBattery) name:n object:nil];
     [c addObserver:self selector:@selector(resume) name:UIApplicationWillEnterForegroundNotification object:nil];
 
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(step)];
@@ -101,7 +109,7 @@
     _bar = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 640, 50)];
     _bar.backgroundColor = [UIColor colorWithWhite:.09 alpha:.92];
     _bar.layer.cornerRadius = 10;
-    NSArray *titles = @[@"Ajustes", @"Congelar", @"Reiniciar"];
+    NSArray *titles = @[L(@"Settings"), L(@"Freeze"), L(@"Reset")];
     SEL actions[] = {@selector(togglePanel), @selector(toggleFreeze), @selector(reset)};
     for (int i = 0; i < 3; i++) {
         UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -152,7 +160,7 @@
 
 - (void)resume
 {
-    [UIApplication sharedApplication].idleTimerDisabled = YES; // no apagar la pantalla
+    [self applyDevicePrefs];
     if (![_remote start])
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
             if ([UIApplication sharedApplication].applicationState != UIApplicationStateBackground)
@@ -160,6 +168,31 @@
         });
     _link.paused = NO;
     [self updateStatus];
+}
+
+- (void)applyDevicePrefs
+{
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    [UIApplication sharedApplication].idleTimerDisabled = [d boolForKey:SphKeepAwake];
+    [UIDevice currentDevice].batteryMonitoringEnabled = [d boolForKey:SphShowBattery];
+    [self updateBattery];
+}
+
+// Arriba a la izquierda, en la franja libre sobre la rejilla.
+- (void)updateBattery
+{
+    UIDevice *d = [UIDevice currentDevice];
+    const float level = d.batteryLevel; // -1 si no se sabe
+    _battery.hidden = !d.batteryMonitoringEnabled || level < 0;
+    if (_battery.hidden)
+        return;
+    const BOOL plugged = d.batteryState == UIDeviceBatteryStateCharging || d.batteryState == UIDeviceBatteryStateFull;
+    const BOOL low = level <= .2f && !plugged;
+    _battery.text = [NSString stringWithFormat:@"%@%d%%", plugged ? @"\u26A1\uFE0E" : @"", (int) lroundf(level * 100)];
+    _battery.textColor = low ? [UIColor redColor]
+        : _remote.hasState ? SphColor(_state.colors[gridLabelColor] | 0xff000000) : [UIColor lightGrayColor];
+    [_battery sizeToFit];
+    _battery.frame = CGRectMake(_layout.x > 0 ? _layout.x : 34, 0, _battery.bounds.size.width, 16);
 }
 
 static NSString *own_ip(void)
@@ -181,10 +214,10 @@ static NSString *own_ip(void)
 - (void)updateStatus
 {
     NSString *ip = own_ip();
-    _status.text = _remote.peer ? [@"Conectado a " stringByAppendingString:_remote.peer] : @"Sin conexión";
+    _status.text = _remote.peer ? [NSString stringWithFormat:L(@"Connected to %@"), _remote.peer] : L(@"Not connected");
     _waiting.hidden = _remote.hasState;
-    _waiting.text = ip ? [NSString stringWithFormat:@"Esperando al DAW…\n\nCarga «Seven Phases Remote» en una pista.\nIP de este iPad: %@", ip]
-                       : @"Conecta el iPad a la misma Wi-Fi que el PC.";
+    _waiting.text = ip ? [NSString stringWithFormat:L(@"Waiting for the DAW…\n\nLoad “Seven Phases Remote” on a track.\nThis device’s IP: %@"), ip]
+                       : L(@"Connect to the same Wi-Fi as the PC.");
     _gl.alpha = _remote.peer || !_remote.hasState ? 1 : .45; // datos viejos
 }
 
@@ -205,7 +238,7 @@ static NSString *own_ip(void)
 - (void)toggleFreeze
 {
     _frozen = !_frozen;
-    [_freeze setTitle:_frozen ? @"Seguir" : @"Congelar" forState:UIControlStateNormal];
+    [_freeze setTitle:_frozen ? L(@"Resume") : L(@"Freeze") forState:UIControlStateNormal];
 }
 
 - (void)reset { [_remote send:@{@"op": @"reset"}]; }
@@ -243,6 +276,7 @@ static NSString *own_ip(void)
     if (_backgroundDirty) {
         _backgroundDirty = NO;
         [self drawBackground];
+        [self updateBattery]; // sigue el color y la posición de la rejilla
     }
     [_gl display];
 }
