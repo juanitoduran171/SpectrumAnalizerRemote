@@ -76,6 +76,9 @@ try:
         if app.poll() is not None: say(app.stdout.read())
         if real: diagnose()
         raise
+    if real: # el asistente se come la canción de la línea de órdenes
+        time.sleep(3)
+        subprocess.Popen([sys.argv[2], os.path.abspath('tone.wav')])
     s.settimeout(3)
     data, state, seen = b'', None, []
     end = time.time() + 20
@@ -93,6 +96,12 @@ try:
                 i = v.index(max(v))
                 seen.append((time.time(), state['freqMin'] * (state['freqMax'] / state['freqMin']) ** (i / (body[0] - 1)), v[i] / 100))
     say(f'{len(seen)} cuadros; final: {seen[-1][1]:.0f} Hz {seen[-1][2]:.1f} dB')
+    if real:
+        import ctypes
+        u = ctypes.windll.user32
+        w = u.FindWindowW('Winamp v1.x', None)
+        ask = lambda i, v=0: u.SendMessageW(w, 0x400, v, i)
+        say(f'Winamp: reproduciendo={ask(104)} posición={ask(105)} ms, lista={ask(124)}, pista={ask(105, 1)} s')
     first = [t for t, f, db in seen if 850 < f < 1180 and db > -30]
     assert first, 'no se ve el tono de 1 kHz'
     if not real:
