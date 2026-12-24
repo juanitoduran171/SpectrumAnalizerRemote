@@ -214,6 +214,22 @@
         _backgroundDirty = _dirty = YES;
 }
 
+static NSString *own_ip(void)
+{
+    NSString *ip = nil;
+    struct ifaddrs *all = NULL;
+    if (getifaddrs(&all))
+        return nil;
+    for (struct ifaddrs *a = all; a; a = a->ifa_next)
+        if (a->ifa_addr && a->ifa_addr->sa_family == AF_INET && !strcmp(a->ifa_name, "en0")) {
+            char text[INET_ADDRSTRLEN];
+            if (inet_ntop(AF_INET, &((struct sockaddr_in *) a->ifa_addr)->sin_addr, text, sizeof text))
+                ip = @(text);
+        }
+    freeifaddrs(all);
+    return ip;
+}
+
 // Sin conexión: qué hacer y la IP en grande, encima del último espectro.
 - (void)showNotice:(NSString *)ip
 {
