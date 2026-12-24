@@ -39,7 +39,7 @@ void Editor::paint (juce::Graphics& g)
     g.fillAll();
     g.setColour (juce::Colours::white);
     g.setFont (juce::FontOptions (20.f));
-    g.drawText ("Seven Phases Remote", 20, 14, getWidth() - 40, 26, juce::Justification::left);
+    g.drawText ("Remote Analyzer", 20, 14, getWidth() - 40, 26, juce::Justification::left);
 
     juce::Colour c (0xffe0a030);
     juce::String text;

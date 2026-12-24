@@ -12,6 +12,10 @@ import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.SpannableStringBuilder;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.util.TypedValue;
 import android.view.Choreographer;
 import android.view.GestureDetector;
@@ -38,6 +42,7 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
     private SettingsPanel panel;
     private LinearLayout bar;
     private Button freeze;
+    private View dim;
     private TextView status, readout, waiting, battery;
     private SharedPreferences device;
     private int batteryLevel = -1;
@@ -46,6 +51,7 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
     private WifiManager.MulticastLock multicast;
     private WifiManager.WifiLock wifi;
     private boolean running, measuring;
+    private final Runnable refresh = this::refreshNotice;
     private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             int scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100), level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
@@ -63,10 +69,15 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
         spectrum = new SpectrumView(this);
         root.addView(spectrum);
 
-        waiting = text(18, 0xffcccccc);
+        waiting = text(16, 0xffcccccc);
         waiting.setGravity(Gravity.CENTER);
         waiting.setPadding(dp(24), dp(24), dp(24), dp(24));
-        root.addView(waiting, new FrameLayout.LayoutParams(-1, -1));
+        waiting.setBackgroundColor(0xeb171717);
+        dim = new View(this);
+        dim.setBackgroundColor(0x80000000);
+        dim.setVisibility(View.GONE);
+        root.addView(dim, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(waiting, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         readout = text(16, Color.WHITE);
         readout.setTypeface(Typeface.DEFAULT_BOLD);
@@ -191,6 +202,12 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
         b.bottomMargin = dp(30) + (open && !wide ? ph : 0);
         b.rightMargin = open && wide ? pw : 0;
         bar.setLayoutParams(b);
+        FrameLayout.LayoutParams n = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
+        n.rightMargin = b.rightMargin;
+        n.bottomMargin = open && !wide ? ph : 0;
+        waiting.setLayoutParams(n);
+        waiting.setTranslationX(n.rightMargin / 2f);
+        waiting.setTranslationY(n.bottomMargin / 2f);
         bar.setTranslationX(b.rightMargin / 2f); // el margen limita el ancho; así queda centrada en lo que sobra
     }
 
@@ -243,7 +260,7 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
         registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         spectrum.onResume();
         Choreographer.getInstance().postFrameCallback(this);
-        connectionChanged();
+        refreshNotice();
     }
 
     private void listen() {
@@ -252,6 +269,7 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
 
     @Override protected void onStop() {
         running = false;
+        root.removeCallbacks(refresh);
         Choreographer.getInstance().removeFrameCallback(this);
         spectrum.onPause();
         Native.stop();
@@ -288,10 +306,34 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
     @Override public void connectionChanged() {
         String ip = ownIp();
         status.setText(remote.peer != null ? remote.peer : getString(R.string.offline));
-        waiting.setVisibility(remote.hasState ? View.GONE : View.VISIBLE);
-        waiting.setText(ip != null ? getString(R.string.waiting, ip)
-                : getString(R.string.no_wifi));
-        root.setForeground(remote.hasState && remote.peer == null ? new android.graphics.drawable.ColorDrawable(0x80000000) : null);
+        dim.setVisibility(remote.hasState && remote.peer == null ? View.VISIBLE : View.GONE);
+        waiting.setVisibility(remote.peer == null ? View.VISIBLE : View.GONE);
+        if (remote.peer != null) return;
+
+        // Sin conexión: qué hacer y la IP en grande, encima del último espectro.
+        SpannableStringBuilder t = new SpannableStringBuilder();
+        add(t, getString(remote.hasState ? R.string.offline : R.string.waiting), 1.3f);
+        t.append("\n\n").append(getString(ip != null ? R.string.how_to_connect : R.string.no_wifi));
+        if (ip != null) {
+            t.append("\n\n");
+            add(t, ip, 1.9f);
+        }
+        waiting.setText(t);
+    }
+
+    private static void add(SpannableStringBuilder t, String s, float size) {
+        int from = t.length();
+        t.append(s);
+        t.setSpan(new RelativeSizeSpan(size), from, t.length(), 0);
+        t.setSpan(new StyleSpan(Typeface.BOLD), from, t.length(), 0);
+        t.setSpan(new ForegroundColorSpan(Color.WHITE), from, t.length(), 0);
+    }
+
+    // Sin conexión, la IP puede cambiar o llegar tarde.
+    private void refreshNotice() {
+        if (!running) return;
+        if (remote.peer == null) connectionChanged();
+        root.postDelayed(refresh, 3000);
     }
 
     private static String ownIp() {

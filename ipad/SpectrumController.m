@@ -20,7 +20,7 @@
     SphState _state;
     SphLayout _layout;
     SettingsPanel *_panel;
-    UIView *_bar;
+    UIView *_bar, *_notice;
     UIButton *_freeze;
     UILabel *_status, *_readout, *_waiting, *_battery;
 }
@@ -40,13 +40,14 @@
     [EAGLContext setCurrentContext:context];
     _ready = sph_gl_init() == 0;
 
-    _waiting = [[UILabel alloc] initWithFrame:self.view.bounds];
-    _waiting.autoresizingMask = _gl.autoresizingMask;
+    _notice = [UIView new];
+    _notice.backgroundColor = [UIColor colorWithWhite:.09 alpha:.92];
+    _notice.layer.cornerRadius = 14;
+    _notice.userInteractionEnabled = NO; // los toques siguen llegando al espectro
+    _waiting = [UILabel new];
     _waiting.numberOfLines = 0;
-    _waiting.textAlignment = NSTextAlignmentCenter;
-    _waiting.textColor = [UIColor colorWithWhite:.8 alpha:1];
-    _waiting.font = [UIFont systemFontOfSize:22];
-    [self.view addSubview:_waiting];
+    [_notice addSubview:_waiting];
+    [self.view addSubview:_notice];
 
     _readout = [UILabel new];
     _readout.font = [UIFont boldSystemFontOfSize:18];
@@ -100,6 +101,8 @@
     [c addObserver:self selector:@selector(resume) name:UIApplicationWillEnterForegroundNotification object:nil];
 
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(step)];
+    // Sin conexión, la IP puede cambiar o llegar tarde.
+    [NSTimer scheduledTimerWithTimeInterval:3 target:self selector:@selector(refreshNotice) userInfo:nil repeats:YES];
     [_link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
     [self resume];
 }
@@ -140,6 +143,7 @@
     _bar.bounds = CGRectMake(0, 0, w, 50);
     _bar.center = CGPointMake(room / 2, s.height - 58);
     _status.hidden = w < 640;
+    _notice.center = CGPointMake(room / 2, s.height / 2 - 40);
     _backgroundDirty = _dirty = YES;
 }
 
@@ -215,14 +219,44 @@ static NSString *own_ip(void)
     return ip;
 }
 
+// Sin conexión: qué hacer y la IP en grande, encima del último espectro.
+- (void)showNotice:(NSString *)ip
+{
+    _notice.hidden = _remote.peer != nil;
+    if (_notice.hidden)
+        return;
+    NSMutableAttributedString *text = [NSMutableAttributedString new];
+    void (^add)(NSString *, UIFont *, UIColor *) = ^(NSString *s, UIFont *font, UIColor *color) {
+        [text appendAttributedString:[[NSAttributedString alloc] initWithString:s attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: color}]];
+    };
+    add(_remote.hasState ? L(@"Not connected") : L(@"Waiting for the DAW…"), [UIFont boldSystemFontOfSize:24], [UIColor whiteColor]);
+    add(@"\n\n", [UIFont systemFontOfSize:10], [UIColor whiteColor]);
+    add(ip ? L(@"Load “Remote Analyzer” on a track and it connects by itself.\nIf it doesn’t, type this IP in the plugin window:")
+           : L(@"Connect to the same Wi-Fi as the PC."), [UIFont systemFontOfSize:17], [UIColor colorWithWhite:.8 alpha:1]);
+    if (ip) {
+        add(@"\n\n", [UIFont systemFontOfSize:8], [UIColor whiteColor]);
+        add(ip, [UIFont boldSystemFontOfSize:40], [UIColor whiteColor]);
+    }
+    _waiting.attributedText = text;
+    _waiting.textAlignment = NSTextAlignmentCenter;
+    const CGSize s = [_waiting sizeThatFits:CGSizeMake(520, 1000)];
+    _waiting.frame = CGRectMake(28, 24, ceil(s.width), ceil(s.height));
+    _notice.bounds = CGRectMake(0, 0, _waiting.frame.size.width + 56, _waiting.frame.size.height + 48);
+    [self.view setNeedsLayout];
+}
+
 - (void)updateStatus
 {
     NSString *ip = own_ip();
     _status.text = _remote.peer ? [NSString stringWithFormat:L(@"Connected to %@"), _remote.peer] : L(@"Not connected");
-    _waiting.hidden = _remote.hasState;
-    _waiting.text = ip ? [NSString stringWithFormat:L(@"Waiting for the DAW…\n\nLoad “Seven Phases Remote” on a track.\nThis device’s IP: %@"), ip]
-                       : L(@"Connect to the same Wi-Fi as the PC.");
+    [self showNotice:ip];
     _gl.alpha = _remote.peer || !_remote.hasState ? 1 : .45; // datos viejos
+}
+
+- (void)refreshNotice
+{
+    if (!_remote.peer && !_link.paused)
+        [self updateStatus];
 }
 
 - (void)toggleBar

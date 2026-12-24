@@ -49,7 +49,8 @@
 "Delete it? Factory schemes go back to their original version." = "¿Borrarlo? Los de fábrica vuelven a su versión original.";
 "Connected to %@" = "Conectado a %@";
 "Not connected" = "Sin conexión";
-"Waiting for the DAW…\n\nLoad “Seven Phases Remote” on a track.\nThis device’s IP: %@" = "Esperando al DAW…\n\nCarga «Seven Phases Remote» en una pista.\nIP de este dispositivo: %@";
+"Waiting for the DAW…" = "Esperando al DAW…";
+"Load “Remote Analyzer” on a track and it connects by itself.\nIf it doesn’t, type this IP in the plugin window:" = "Carga «Remote Analyzer» en una pista y se conecta solo.\nSi no, escribe esta IP en la ventana del plugin:";
 "Connect to the same Wi-Fi as the PC." = "Conéctate a la misma Wi-Fi que el PC.";
 "This device" = "Este dispositivo";
 "Keep screen on" = "Mantener pantalla encendida";

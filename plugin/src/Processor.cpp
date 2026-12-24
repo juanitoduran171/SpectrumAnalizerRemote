@@ -9,6 +9,7 @@ namespace
 juce::File prefsFile()
 {
     return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+        // Nombre anterior del plugin: se mantiene para no perder ajustes ni esquemas.
         .getChildFile ("Seven Phases Remote").getChildFile ("settings.json");
 }
 

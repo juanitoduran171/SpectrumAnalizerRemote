@@ -17,7 +17,8 @@
     <string name="replace_q">Ya existe. ¿Reemplazarlo?</string>
     <string name="delete_q">¿Borrarlo? Los de fábrica vuelven a su versión original.</string>
     <string name="offline">Sin conexión</string>
-    <string name="waiting">Esperando al DAW…\n\nCarga «Seven Phases Remote» en una pista.\nIP de este dispositivo: %1$s</string>
+    <string name="waiting">Esperando al DAW…</string>
+    <string name="how_to_connect">Carga «Remote Analyzer» en una pista y se conecta solo.\nSi no, escribe esta IP en la ventana del plugin:</string>
     <string name="no_wifi">Conéctate a la misma Wi-Fi que el PC.</string>
     <string name="this_device">Este dispositivo</string>
     <string name="keep_awake">Mantener pantalla encendida</string>

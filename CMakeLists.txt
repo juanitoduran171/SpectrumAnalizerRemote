@@ -1,5 +1,5 @@
 cmake_minimum_required (VERSION 3.22)
-project (SevenPhasesRemote VERSION 0.2.0 LANGUAGES C CXX)
+project (SevenPhasesRemote VERSION 0.3.0 LANGUAGES C CXX)
 
 set (CMAKE_CXX_STANDARD 17)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,7 +15,7 @@ FetchContent_MakeAvailable (JUCE)
 
 juce_add_plugin (SevenPhasesRemote
     COMPANY_NAME "Estudio"
-    PRODUCT_NAME "Seven Phases Remote"
+    PRODUCT_NAME "Remote Analyzer"
     BUNDLE_ID "com.estudio.sevenphasesremote"
     PLUGIN_MANUFACTURER_CODE Estu
     PLUGIN_CODE SPhR

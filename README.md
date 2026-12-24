@@ -1,4 +1,4 @@
-# Seven Phases Remote
+# Remote Analyzer
 
 **English** | [Español](README.es.md)
 
@@ -24,8 +24,9 @@ You only need one of the two apps. They show up in English or Spanish, depending
 ### 1. The plugin on your PC
 
 1. Download and unzip the Windows file.
-2. Copy the `Seven Phases Remote.vst3` folder to `C:\Program Files\Common Files\VST3`.
-3. Rescan plugins in your DAW. In FL Studio: **Options > Manage plugins > Find installed plugins**.
+2. Copy the `Remote Analyzer.vst3` folder to `C:\Program Files\Common Files\VST3`.
+3. If you had the older version, delete `Seven Phases Remote.vst3` from that folder: it is the same plugin under its previous name.
+4. Rescan plugins in your DAW. In FL Studio: **Options > Manage plugins > Find installed plugins**.
 
 ### 2a. The app on Android
 
@@ -36,17 +37,17 @@ Open the `.apk` on the device and allow installing apps from that source. If an 
 With OpenSSH installed on the iPad, run these from the folder that has the `.deb` (replace `IPAD_IP`):
 
 ```
-scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.2.0_iphoneos-arm.deb root@IPAD_IP:/var/root/
+scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.3.0_iphoneos-arm.deb root@IPAD_IP:/var/root/
 ```
 
 ```
-ssh -oHostKeyAlgorithms=+ssh-rsa root@IPAD_IP "dpkg -i /var/root/com.estudio.sevenphases_0.2.0_iphoneos-arm.deb"
+ssh -oHostKeyAlgorithms=+ssh-rsa root@IPAD_IP "dpkg -i /var/root/com.estudio.sevenphases_0.3.0_iphoneos-arm.deb"
 ```
 
 ## Use
 
-1. Open **Seven Phases** on the device.
-2. Load **Seven Phases Remote** on a track, or on the master to see the whole mix.
+1. Open **Remote Analyzer** on the device.
+2. Load **Remote Analyzer** on a track, or on the master to see the whole mix.
 3. Press play. They find each other on their own.
 
 | Gesture | Action |
@@ -70,7 +71,7 @@ Analyzer settings are saved with the DAW project and can be automated.
 ## If it doesn't connect
 
 - Check that the PC and the device are on the same Wi-Fi. Guest networks often keep devices apart.
-- Open the plugin window and type the IP shown by the app.
+- When it is not connected, the app shows its IP in large type. Type it in the plugin window.
 - **iPad and Android open at once:** the first to answer is used. Type an IP in the plugin to choose.
 - **Plugin on several tracks:** the app shows the first one to connect; the others wait.
 

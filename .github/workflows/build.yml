@@ -12,7 +12,7 @@ jobs:
       - run: cmake --build build --config Release --target SevenPhasesRemote_VST3 --parallel
       - uses: actions/upload-artifact@v4
         with:
-          name: Seven-Phases-Remote-VST3-Windows
+          name: Remote-Analyzer-VST3-Windows
           path: build/SevenPhasesRemote_artefacts/Release/VST3
           if-no-files-found: error
 
@@ -36,7 +36,7 @@ jobs:
       - run: make -C ipad package FINALPACKAGE=1
       - uses: actions/upload-artifact@v4
         with:
-          name: Seven-Phases-iPad-deb
+          name: Remote-Analyzer-iPad-deb
           path: ipad/packages/*.deb
           if-no-files-found: error
 
@@ -52,7 +52,7 @@ jobs:
         working-directory: android
       - uses: actions/upload-artifact@v4
         with:
-          name: Seven-Phases-Android-apk
+          name: Remote-Analyzer-Android-apk
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
@@ -70,7 +70,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir out
-          (cd Seven-Phases-Remote-VST3-Windows && zip -qr "../out/Seven-Phases-Remote-Windows-VST3.zip" .)
-          cp Seven-Phases-iPad-deb/*.deb out/
-          cp Seven-Phases-Android-apk/*.apk "out/Seven-Phases-Android-$GITHUB_REF_NAME.apk"
-          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Seven Phases Remote $GITHUB_REF_NAME" --generate-notes
+          (cd Remote-Analyzer-VST3-Windows && zip -qr "../out/Remote-Analyzer-Windows-VST3.zip" .)
+          cp Remote-Analyzer-iPad-deb/*.deb out/
+          cp Remote-Analyzer-Android-apk/*.apk "out/Remote-Analyzer-Android-$GITHUB_REF_NAME.apk"
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Remote Analyzer $GITHUB_REF_NAME" --generate-notes

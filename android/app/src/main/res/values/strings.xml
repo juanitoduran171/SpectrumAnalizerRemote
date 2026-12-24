@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Seven Phases</string>
+    <string name="app_name" translatable="false">Remote Analyzer</string>
     <string name="presets">Presets</string>
     <string name="settings">Settings</string>
     <string name="colors">Colors</string>
@@ -18,7 +18,8 @@
     <string name="replace_q">It already exists. Replace it?</string>
     <string name="delete_q">Delete it? Factory schemes go back to their original version.</string>
     <string name="offline">Not connected</string>
-    <string name="waiting">Waiting for the DAW…\n\nLoad “Seven Phases Remote” on a track.\nThis device’s IP: %1$s</string>
+    <string name="waiting">Waiting for the DAW…</string>
+    <string name="how_to_connect">Load “Remote Analyzer” on a track and it connects by itself.\nIf it doesn’t, type this IP in the plugin window:</string>
     <string name="no_wifi">Connect to the same Wi-Fi as the PC.</string>
     <string name="this_device">This device</string>
     <string name="keep_awake">Keep screen on</string>

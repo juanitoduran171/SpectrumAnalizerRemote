@@ -1,4 +1,4 @@
-# Seven Phases Remote
+# Remote Analyzer
 
 [English](README.md) | **Español**
 
@@ -24,8 +24,9 @@ Solo necesitas una de las dos apps. Salen en español o inglés según el idioma
 ### 1. El plugin en el PC
 
 1. Descarga y descomprime el archivo de Windows.
-2. Copia la carpeta `Seven Phases Remote.vst3` a `C:\Program Files\Common Files\VST3`.
-3. Vuelve a escanear los plugins en tu DAW. En FL Studio: **Options > Manage plugins > Find installed plugins**.
+2. Copia la carpeta `Remote Analyzer.vst3` a `C:\Program Files\Common Files\VST3`.
+3. Si tenías la versión anterior, borra `Seven Phases Remote.vst3` de esa carpeta: es el mismo plugin con el nombre viejo.
+4. Vuelve a escanear los plugins en tu DAW. En FL Studio: **Options > Manage plugins > Find installed plugins**.
 
 ### 2a. La app en Android
 
@@ -36,17 +37,17 @@ Abre el `.apk` en el dispositivo y permite instalar apps de ese origen. Si al ac
 Con OpenSSH instalado en el iPad, ejecuta esto desde la carpeta donde está el `.deb` (cambia `IP_DEL_IPAD`):
 
 ```
-scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.2.0_iphoneos-arm.deb root@IP_DEL_IPAD:/var/root/
+scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.3.0_iphoneos-arm.deb root@IP_DEL_IPAD:/var/root/
 ```
 
 ```
-ssh -oHostKeyAlgorithms=+ssh-rsa root@IP_DEL_IPAD "dpkg -i /var/root/com.estudio.sevenphases_0.2.0_iphoneos-arm.deb"
+ssh -oHostKeyAlgorithms=+ssh-rsa root@IP_DEL_IPAD "dpkg -i /var/root/com.estudio.sevenphases_0.3.0_iphoneos-arm.deb"
 ```
 
 ## Uso
 
-1. Abre **Seven Phases** en el dispositivo.
-2. Carga **Seven Phases Remote** en una pista, o en el máster para ver toda la mezcla.
+1. Abre **Remote Analyzer** en el dispositivo.
+2. Carga **Remote Analyzer** en una pista, o en el máster para ver toda la mezcla.
 3. Dale a reproducir. Se encuentran solos.
 
 | Gesto | Acción |
@@ -70,7 +71,7 @@ Los ajustes del analizador se guardan con el proyecto del DAW y se pueden automa
 ## Si no conecta
 
 - Revisa que el PC y el dispositivo estén en la misma Wi-Fi. Las redes de invitados suelen aislar los dispositivos.
-- Abre la ventana del plugin y escribe la IP que muestra la app.
+- Cuando no hay conexión, la app muestra su IP en grande. Escríbela en la ventana del plugin.
 - **iPad y Android abiertos a la vez:** se usa el primero que contesta. Escribe una IP en el plugin para elegir.
 - **El plugin en varias pistas:** la app muestra la primera que se conecta; las demás esperan.
 
