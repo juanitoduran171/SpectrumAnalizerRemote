@@ -17,7 +17,9 @@ El analizador de espectro de tu DAW en la pantalla de un iPad o un Android, por 
 | **Android** | Android 5.0 o superior, teléfono o tableta |
 | **Red** | El PC y el dispositivo en la misma Wi-Fi |
 
-Solo necesitas una de las dos apps. Salen en español o inglés según el idioma del dispositivo.
+¿Sin DAW? La **app de PC** envía lo que suena en Windows, o una entrada de audio en Windows y Mac.
+
+Solo necesitas una de las dos apps de dispositivo. Salen en español o inglés según el idioma del dispositivo.
 
 ## Instalación
 
@@ -27,6 +29,13 @@ Solo necesitas una de las dos apps. Salen en español o inglés según el idioma
 2. Copia la carpeta `Remote Analyzer.vst3` a `C:\Program Files\Common Files\VST3`.
 3. Si tenías la versión anterior, borra `Seven Phases Remote.vst3` de esa carpeta: es el mismo plugin con el nombre viejo.
 4. Vuelve a escanear los plugins en tu DAW. En FL Studio: **Options > Manage plugins > Find installed plugins**.
+
+### 1b. Sin DAW: la app para PC o Mac
+
+- **Windows:** descomprime `Remote-Analyzer-App-Windows.zip` y abre `Remote Analyzer.exe`. Por defecto analiza el audio del escritorio. No está firmada, así que Windows puede avisar: **Más información > Ejecutar de todas formas**.
+- **Mac (10.13 o superior):** descomprime `Remote-Analyzer-App-Mac.zip` y pasa la app a Aplicaciones. No está firmada con una cuenta de Apple: ábrela una vez y luego permítela en **Ajustes del Sistema > Privacidad y seguridad > Abrir igualmente**. Analiza la entrada que elijas. Para analizar lo que suena en el Mac, usa como entrada un dispositivo virtual como [BlackHole](https://github.com/ExistentialAudio/BlackHole).
+
+Los programas que usan su propio driver ASIO se saltan el audio de Windows, y la captura del escritorio no los oye. Ahí usa el plugin.
 
 ### 2a. La app en Android
 
@@ -89,6 +98,7 @@ Los ajustes del analizador se guardan con el proyecto del DAW y se pueden automa
 
 - Plugin: `cmake -B build && cmake --build build --config Release`
 - iPad: con [Theos](https://theos.dev) y la iPhoneOS9.3.sdk, `python3 ipad/fix-sdk.py $THEOS/sdks/iPhoneOS9.3.sdk` una vez y luego `make -C ipad package FINALPACKAGE=1`
+- App para PC o Mac: `cmake --build build --config Release --target RemoteAnalyzerApp`
 - Android: `cd android && ./gradlew assembleRelease`
 
 GitHub Actions compila todo en cada push. El protocolo está descrito en `plugin/src/Link.h`.

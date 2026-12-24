@@ -17,7 +17,9 @@ Your DAW's spectrum analyzer on an iPad or Android screen, over Wi-Fi. It is a p
 | **Android** | Android 5.0 or later, phone or tablet |
 | **Network** | PC and device on the same Wi-Fi |
 
-You only need one of the two apps. They show up in English or Spanish, depending on the device language.
+No DAW? The **PC app** sends whatever is playing on Windows, or an audio input on Windows and Mac.
+
+You only need one of the two device apps. They show up in English or Spanish, depending on the device language.
 
 ## Install
 
@@ -27,6 +29,13 @@ You only need one of the two apps. They show up in English or Spanish, depending
 2. Copy the `Remote Analyzer.vst3` folder to `C:\Program Files\Common Files\VST3`.
 3. If you had the older version, delete `Seven Phases Remote.vst3` from that folder: it is the same plugin under its previous name.
 4. Rescan plugins in your DAW. In FL Studio: **Options > Manage plugins > Find installed plugins**.
+
+### 1b. Without a DAW: the PC or Mac app
+
+- **Windows:** unzip `Remote-Analyzer-App-Windows.zip` and open `Remote Analyzer.exe`. It analyzes the desktop audio by default. It is not signed, so Windows may warn you: **More info > Run anyway**.
+- **Mac (10.13 or later):** unzip `Remote-Analyzer-App-Mac.zip` and move the app to Applications. It is not signed with an Apple account: open it once, then allow it in **System Settings > Privacy & Security > Open Anyway**. It analyzes the input you choose. To analyze what the Mac plays, use a virtual device such as [BlackHole](https://github.com/ExistentialAudio/BlackHole) as the input.
+
+Programs that use their own ASIO driver bypass Windows audio, so the desktop capture cannot hear them. Use the plugin there.
 
 ### 2a. The app on Android
 
@@ -89,6 +98,7 @@ Analyzer settings are saved with the DAW project and can be automated.
 
 - Plugin: `cmake -B build && cmake --build build --config Release`
 - iPad: with [Theos](https://theos.dev) and iPhoneOS9.3.sdk, run `python3 ipad/fix-sdk.py $THEOS/sdks/iPhoneOS9.3.sdk` once, then `make -C ipad package FINALPACKAGE=1`
+- PC or Mac app: `cmake --build build --config Release --target RemoteAnalyzerApp`
 - Android: `cd android && ./gradlew assembleRelease`
 
 GitHub Actions builds everything on each push. The protocol is described in `plugin/src/Link.h`.
