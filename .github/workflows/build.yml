@@ -12,11 +12,38 @@ jobs:
         shell: cmd
         run: tests\instalar-ipad.cmd
       - run: cmake -B build -A x64
-      - run: cmake --build build --config Release --target SevenPhasesRemote_VST3 --parallel
+      - run: cmake --build build --config Release --target SevenPhasesRemote_VST3 RemoteAnalyzerApp --parallel
       - uses: actions/upload-artifact@v4
         with:
           name: Remote-Analyzer-VST3-Windows
           path: build/SevenPhasesRemote_artefacts/Release/VST3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Remote-Analyzer-App-Windows
+          path: build/RemoteAnalyzerApp_artefacts/Release/Remote Analyzer.exe
+          if-no-files-found: error
+
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --target RemoteAnalyzerApp --parallel
+      - name: Firmar (sin cuenta de Apple) y comprimir
+        run: |
+          cd build/RemoteAnalyzerApp_artefacts/Release
+          codesign --force --deep --sign - "Remote Analyzer.app"
+          codesign --verify --deep --strict "Remote Analyzer.app"
+          lipo -archs "Remote Analyzer.app/Contents/MacOS/Remote Analyzer"
+          ditto -c -k --keepParent "Remote Analyzer.app" "$GITHUB_WORKSPACE/Remote-Analyzer-App-Mac.zip"
+      - name: Probar que abre y conecta
+        timeout-minutes: 3
+        run: python3 tests/standalone.py "build/RemoteAnalyzerApp_artefacts/Release/Remote Analyzer.app/Contents/MacOS/Remote Analyzer"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Remote-Analyzer-App-Mac
+          path: Remote-Analyzer-App-Mac.zip
           if-no-files-found: error
 
   ipad:
@@ -62,7 +89,7 @@ jobs:
   # Al subir una etiqueta v*, publica los tres archivos en Releases.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, ipad, android]
+    needs: [windows, mac, ipad, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -78,6 +105,8 @@ jobs:
           mkdir out
           (cd Remote-Analyzer-VST3-Windows && zip -qr "../out/Remote-Analyzer-Windows-VST3.zip" .)
           cp Remote-Analyzer-iPad-deb/*.deb out/
+          (cd Remote-Analyzer-App-Windows && zip -q "../out/Remote-Analyzer-App-Windows.zip" *.exe)
+          cp Remote-Analyzer-App-Mac/*.zip out/
           cp repo/ipad/instalar-ipad.cmd out/
           cp Remote-Analyzer-Android-apk/*.apk "out/Remote-Analyzer-Android-$GITHUB_REF_NAME.apk"
           # La versión puede venir ya creada desde la web de GitHub.

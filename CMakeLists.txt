@@ -1,4 +1,6 @@
 cmake_minimum_required (VERSION 3.22)
+set (CMAKE_OSX_ARCHITECTURES "x86_64;arm64" CACHE STRING "")
+set (CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
 project (SevenPhasesRemote VERSION 0.3.1 LANGUAGES C CXX)
 
 set (CMAKE_CXX_STANDARD 17)
@@ -31,6 +33,22 @@ target_sources (SevenPhasesRemote PRIVATE ${SOURCES} plugin/src/Entry.cpp)
 target_compile_definitions (SevenPhasesRemote PUBLIC ${DEFS})
 target_link_libraries (SevenPhasesRemote PRIVATE ${LIBS}
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+
+# La misma pieza sin DAW: audio del escritorio (Windows) o de una entrada.
+juce_add_gui_app (RemoteAnalyzerApp
+    COMPANY_NAME "Estudio"
+    PRODUCT_NAME "Remote Analyzer"
+    BUNDLE_ID "com.estudio.remoteanalyzer.app"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/ipad/Resources/Icon-76@2x.png"
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "Remote Analyzer analyzes the audio input you choose. / Remote Analyzer analiza la entrada de audio que elijas.")
+target_sources (RemoteAnalyzerApp PRIVATE ${SOURCES} standalone/Main.cpp standalone/Loopback.cpp)
+target_include_directories (RemoteAnalyzerApp PRIVATE plugin/src)
+target_compile_definitions (RemoteAnalyzerApp PRIVATE ${DEFS}
+    JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:RemoteAnalyzerApp,JUCE_PRODUCT_NAME>"
+    JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:RemoteAnalyzerApp,JUCE_VERSION>")
+target_link_libraries (RemoteAnalyzerApp PRIVATE ${LIBS}
+    juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
 
 if (BUILD_DEV_HOST)
     juce_add_console_app (DevHost PRODUCT_NAME "DevHost")

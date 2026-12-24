@@ -1,7 +1,6 @@
 #include "Editor.h"
 
-// Español o inglés según el idioma de Windows.
-static juce::String tr (const char* english, const char* spanish)
+juce::String tr (const char* english, const char* spanish)
 {
     static const bool es = juce::SystemStats::getDisplayLanguage().startsWithIgnoreCase ("es");
     return juce::String::fromUTF8 (es ? spanish : english);

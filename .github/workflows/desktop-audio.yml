@@ -1,0 +1,20 @@
+# Prueba la captura del escritorio con una tarjeta de sonido virtual (VB-CABLE).
+name: desktop-audio
+on:
+  push:
+    paths: ['standalone/**', 'plugin/**', 'tests/standalone.py', '.github/workflows/desktop-audio.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: LABSN/sound-ci-helpers@v1
+      - run: cmake -B build -A x64
+      - run: cmake --build build --config Release --target RemoteAnalyzerApp --parallel
+      - name: Tono de 1 kHz por la salida del PC
+        timeout-minutes: 3
+        run: python tests/standalone.py "build/RemoteAnalyzerApp_artefacts/Release/Remote Analyzer.exe" --tone
