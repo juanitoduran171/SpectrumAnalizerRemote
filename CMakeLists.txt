@@ -42,7 +42,10 @@ juce_add_gui_app (RemoteAnalyzerApp
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/ipad/Resources/Icon-76@2x.png"
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "Remote Analyzer analyzes the audio input you choose. / Remote Analyzer analiza la entrada de audio que elijas.")
-target_sources (RemoteAnalyzerApp PRIVATE ${SOURCES} standalone/Main.cpp standalone/Loopback.cpp)
+target_sources (RemoteAnalyzerApp PRIVATE ${SOURCES} standalone/Main.cpp standalone/Loopback.cpp standalone/Background.cpp)
+if (APPLE)
+    target_sources (RemoteAnalyzerApp PRIVATE standalone/Background.mm)
+endif()
 target_include_directories (RemoteAnalyzerApp PRIVATE plugin/src)
 target_compile_definitions (RemoteAnalyzerApp PRIVATE ${DEFS}
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:RemoteAnalyzerApp,JUCE_PRODUCT_NAME>"

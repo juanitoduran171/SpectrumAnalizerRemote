@@ -41,7 +41,11 @@ try:
 
     quiet = read(5)
     say(f'conecta; {frames / 5:.0f} cuadros/s; en silencio max {max(quiet):.0f} dB')
-    assert frames > 150 and state
+    if frames <= 250: # ¿la máquina va lenta o frena la app?
+        t = time.time()
+        for _ in range(100): time.sleep(.016)
+        say(f'100 esperas de 16 ms tardan {time.time() - t:.2f} s aquí; carga {getattr(os, "getloadavg", lambda: 0)()}')
+    assert frames > 250 and state
     if '--tone' in sys.argv:
         import winsound
         with wave.open('tone.wav', 'wb') as w:

@@ -1,5 +1,6 @@
 // Remote Analyzer sin DAW: el mismo procesador del plugin, alimentado por el
 // audio del escritorio (Windows) o por una entrada de audio (Windows y Mac).
+#include "Background.h"
 #include "Editor.h"
 #include "Loopback.h"
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -202,6 +203,7 @@ public:
 
     void initialise (const juce::String&) override
     {
+        runAtFullSpeedInBackground();
         juce::PropertiesFile::Options o;
         o.applicationName = getApplicationName();
         o.filenameSuffix = ".settings";
