@@ -41,11 +41,12 @@ try:
 
     quiet = read(5)
     say(f'conecta; {frames / 5:.0f} cuadros/s; en silencio max {max(quiet):.0f} dB')
-    if frames <= 250: # ¿la máquina va lenta o frena la app?
-        t = time.time()
-        for _ in range(100): time.sleep(.016)
-        say(f'100 esperas de 16 ms tardan {time.time() - t:.2f} s aquí; carga {getattr(os, "getloadavg", lambda: 0)()}')
-    assert frames > 250 and state
+    # Una máquina de CI saturada no llega ni a dormir 16 ms: se exige según lo que da.
+    t = time.time()
+    for _ in range(100): time.sleep(.016)
+    possible = min(62, 100 / (time.time() - t))
+    say(f'esta máquina da para {possible:.0f} cuadros/s')
+    assert frames / 5 > .75 * possible and state
     if '--tone' in sys.argv:
         import winsound
         with wave.open('tone.wav', 'wb') as w:

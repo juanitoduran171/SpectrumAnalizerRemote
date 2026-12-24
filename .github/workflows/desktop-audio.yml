@@ -2,7 +2,7 @@
 name: desktop-audio
 on:
   push:
-    paths: ['standalone/**', 'plugin/**', 'tests/standalone.py', '.github/workflows/desktop-audio.yml']
+    paths: ['standalone/**', 'plugin/**', 'tests/standalone.py', 'tests/winamp.py', 'winamp/**', '.github/workflows/desktop-audio.yml']
   workflow_dispatch:
 permissions:
   contents: read
