@@ -21,6 +21,7 @@ public:
         const int at = out != nullptr ? out->GetWrittenTime() : 0;
         const double ms = audio.getNumSamples() * 1000. / rate;
 
+        ++calls; lastAt = at; peak = audio.getMagnitude (0, audio.getNumSamples());
         const juce::ScopedLock sl (lock);
         if (std::abs (at - expected) > 400) // salto en la canción, u otra canción
             blocks.clear();
@@ -29,6 +30,17 @@ public:
         while (blocks.size() > 4000)
             blocks.pop_front();
     }
+
+    juce::String debug()
+    {
+        auto* o = output.load();
+        const juce::ScopedLock sl (lock);
+        return "calls=" + juce::String (calls.load()) + " at=" + juce::String (lastAt.load()) + " peak=" + juce::String (peak.load())
+             + " queue=" + juce::String ((int) blocks.size()) + " out=" + juce::String::toHexString ((juce::pointer_sized_int) o)
+             + (o ? " now=" + juce::String (o->GetOutputTime()) + " written=" + juce::String (o->GetWrittenTime()) + " " + juce::String (o->description) : juce::String());
+    }
+    std::atomic<int> calls { 0 }, lastAt { 0 };
+    std::atomic<float> peak { 0 };
 
 private:
     struct Block { juce::AudioBuffer<float> audio; double rate; int at; double ms; };
@@ -148,6 +160,8 @@ private:
         if (found != nullptr && (found->GetOutputTime == nullptr || found->GetWrittenTime == nullptr))
             found = nullptr;
         delay.setOutput (found);
+        if (const auto log = juce::SystemStats::getEnvironmentVariable ("REMOTE_ANALYZER_LOG", {}); log.isNotEmpty())
+            juce::File (log).appendText (juce::String (name > 65536 ? reinterpret_cast<const char*> (name) : "?") + " " + delay.debug() + "\n");
     }
 
     HWND winamp;
