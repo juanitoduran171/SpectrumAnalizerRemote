@@ -1,0 +1,4 @@
+#!/bin/sh
+# Que aparezca (o desaparezca) el icono sin reiniciar. uicache va como mobile.
+su mobile -c uicache >/dev/null 2>&1 || uicache >/dev/null 2>&1
+exit 0

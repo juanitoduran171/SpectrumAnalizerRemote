@@ -1,0 +1,41 @@
+name: build
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -A x64
+      - run: cmake --build build --config Release --target SevenPhasesRemote_VST3 --parallel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Seven-Phases-Remote-VST3-Windows
+          path: build/SevenPhasesRemote_artefacts/Release/VST3
+          if-no-files-found: error
+
+  ipad:
+    runs-on: ubuntu-24.04
+    env:
+      THEOS: ${{ github.workspace }}/../theos
+    steps:
+      - uses: actions/checkout@v4
+      - name: Theos, toolchain y SDK
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fakeroot rsync libbsd-dev libtinfo6 clang
+          git clone -q --depth 1 --recursive --shallow-submodules https://github.com/theos/theos "$THEOS"
+          curl -fsSL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz | tar -xJf - -C "$THEOS/toolchain"
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks ../sdks
+          git -C ../sdks sparse-checkout set iPhoneOS9.3.sdk
+          mkdir -p "$THEOS/sdks" && cp -r ../sdks/iPhoneOS9.3.sdk "$THEOS/sdks/"
+          python3 ipad/fix-sdk.py "$THEOS/sdks/iPhoneOS9.3.sdk"
+      - name: Comparar el motor con el original
+        run: tests/compare.sh
+      - run: make -C ipad package FINALPACKAGE=1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Seven-Phases-iPad-deb
+          path: ipad/packages/*.deb
+          if-no-files-found: error
