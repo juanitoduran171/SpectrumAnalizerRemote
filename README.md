@@ -37,6 +37,14 @@ You only need one of the two device apps. They show up in English or Spanish, de
 
 Programs that use their own ASIO driver bypass Windows audio, so the desktop capture cannot hear them. Use the plugin there.
 
+### 1c. Winamp
+
+1. Close Winamp and put `dsp_remoteanalyzer.dll` in its `Plugins` folder, normally `C:\Program Files (x86)\Winamp\Plugins`.
+2. Open Winamp and go to **Options > Preferences > Plug-ins > DSP/Effect**. Pick **Remote Analyzer**.
+3. **Configure** shows the connection window, in case you need to type the device IP.
+
+It follows Winamp's output clock, so the spectrum matches what you hear. Winamp runs one DSP plugin at a time.
+
 ### 2a. The app on Android
 
 Open the `.apk` on the device and allow installing apps from that source. If an update reports a conflict, uninstall the old version first: analyzer settings are stored on the PC and are not lost.
@@ -99,6 +107,7 @@ Analyzer settings are saved with the DAW project and can be automated.
 - Plugin: `cmake -B build && cmake --build build --config Release`
 - iPad: with [Theos](https://theos.dev) and iPhoneOS9.3.sdk, run `python3 ipad/fix-sdk.py $THEOS/sdks/iPhoneOS9.3.sdk` once, then `make -C ipad package FINALPACKAGE=1`
 - PC or Mac app: `cmake --build build --config Release --target RemoteAnalyzerApp`
+- Winamp: `cmake -B build32 -A Win32 && cmake --build build32 --config Release --target dsp_remoteanalyzer`
 - Android: `cd android && ./gradlew assembleRelease`
 
 GitHub Actions builds everything on each push. The protocol is described in `plugin/src/Link.h`.
