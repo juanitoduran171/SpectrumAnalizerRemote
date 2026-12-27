@@ -168,3 +168,18 @@ FN(void, glDraw)(JNIEnv *e, jclass c, jint w, jint h, jint texture, jfloat scale
     const SphLayout l = sph_layout(&s, w, h);
     sph_gl_draw(&s, &l, &shown, (unsigned) texture, scale);
 }
+
+// Cuadro del micrófono, ya calculado aquí mismo.
+void sph_local_frame(int bands, const double *peak, const double *hold, const double *avrg)
+{
+    SphFrame f = {bands < SPH_BANDS ? bands : SPH_BANDS};
+    for (int i = 0; i < f.bands; i++) {
+        f.peak[i] = (float) peak[i];
+        f.hold[i] = (float) hold[i];
+        f.avrg[i] = (float) avrg[i];
+    }
+    pthread_mutex_lock(&lock);
+    incoming = f;
+    fresh = 1;
+    pthread_mutex_unlock(&lock);
+}

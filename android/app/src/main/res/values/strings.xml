@@ -24,6 +24,14 @@
     <string name="this_device">This device</string>
     <string name="keep_awake">Keep screen on</string>
     <string name="show_battery">Show battery</string>
+    <string name="audio_from">Audio from</string>
+    <string name="pc">PC</string>
+    <string name="microphone">Microphone</string>
+    <string name="mic_gain">Microphone gain</string>
+    <string name="use_mic">Use the microphone</string>
+    <string name="use_pc">Use the PC</string>
+    <string name="mic_failed">The microphone can’t be opened. Another app may be using it.</string>
+    <string name="mic_denied">To use the microphone, allow it in Android Settings &gt; Apps &gt; Remote Analyzer &gt; Permissions.</string>
     <!-- Nombres que manda el plugin: "inglés=traducción" -->
     <string-array name="labels">
     </string-array>

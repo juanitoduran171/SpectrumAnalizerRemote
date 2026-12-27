@@ -1,11 +1,13 @@
 package com.estudio.sevenphases;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.wifi.WifiManager;
@@ -27,6 +29,7 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -43,15 +46,18 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
     private LinearLayout bar;
     private Button freeze;
     private View dim;
+    private LinearLayout notice;
     private TextView status, readout, waiting, battery;
+    private Button other;
+    private Mic mic;
     private SharedPreferences device;
     private int batteryLevel = -1;
     private boolean plugged;
     private JSONObject shownTables;
     private WifiManager.MulticastLock multicast;
     private WifiManager.WifiLock wifi;
-    private boolean running, measuring;
-    private final Runnable refresh = this::refreshNotice;
+    private boolean running, measuring, micFailed;
+    private final Runnable refresh = this::refreshNotice, listen = this::listen;
     private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             int scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100), level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
@@ -71,13 +77,25 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
 
         waiting = text(16, 0xffcccccc);
         waiting.setGravity(Gravity.CENTER);
-        waiting.setPadding(dp(24), dp(24), dp(24), dp(24));
-        waiting.setBackgroundColor(0xeb171717);
+        other = new Button(this, null, android.R.attr.borderlessButtonStyle);
+        other.setAllCaps(false);
+        other.setTextColor(0xff4099ff);
+        other.setTextSize(16);
+        other.setOnClickListener(v -> useMic(remote.mic == null));
+        notice = new LinearLayout(this);
+        notice.setOrientation(LinearLayout.VERTICAL);
+        notice.setGravity(Gravity.CENTER_HORIZONTAL);
+        notice.setPadding(dp(24), dp(24), dp(24), dp(10));
+        notice.setBackgroundColor(0xeb171717);
+        notice.addView(waiting);
+        LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(-2, -2);
+        under.topMargin = dp(10);
+        notice.addView(other, under);
         dim = new View(this);
         dim.setBackgroundColor(0x80000000);
         dim.setVisibility(View.GONE);
         root.addView(dim, new FrameLayout.LayoutParams(-1, -1));
-        root.addView(waiting, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        root.addView(notice, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         readout = text(16, Color.WHITE);
         readout.setTypeface(Typeface.DEFAULT_BOLD);
@@ -94,7 +112,7 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
         battery.setIncludeFontPadding(false);
         root.addView(battery, corner);
 
-        panel = new SettingsPanel(this, remote, device, this::applyDevice);
+        panel = new SettingsPanel(this, remote, device, this::applyDevice, this::useMic);
         panel.setVisibility(View.GONE);
         root.addView(panel);
         buildBar();
@@ -128,10 +146,12 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
             wifi.setReferenceCounted(false);
         }
         remote.listener = this;
+        mic = new Mic(this, remote, () -> { micFailed = true; connectionChanged(); });
         applyDevice();
     }
 
     private void applyDevice() {
+        mic.setGain(device.getInt(SettingsPanel.MIC_GAIN, SettingsPanel.GAIN));
         int flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
         if (device.getBoolean(SettingsPanel.KEEP_AWAKE, true)) getWindow().addFlags(flag);
         else getWindow().clearFlags(flag);
@@ -205,9 +225,9 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
         FrameLayout.LayoutParams n = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER);
         n.rightMargin = b.rightMargin;
         n.bottomMargin = open && !wide ? ph : 0;
-        waiting.setLayoutParams(n);
-        waiting.setTranslationX(n.rightMargin / 2f);
-        waiting.setTranslationY(n.bottomMargin / 2f);
+        notice.setLayoutParams(n);
+        notice.setTranslationX(n.rightMargin / 2f);
+        notice.setTranslationY(n.bottomMargin / 2f);
         bar.setTranslationX(b.rightMargin / 2f); // el margen limita el ancho; así queda centrada en lo que sobra
     }
 
@@ -253,18 +273,62 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
     @Override protected void onStart() {
         super.onStart();
         Native.listener = remote;
-        if (multicast != null) multicast.acquire();
-        if (wifi != null) wifi.acquire();
         running = true;
-        listen();
+        startSource();
         registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         spectrum.onResume();
         Choreographer.getInstance().postFrameCallback(this);
         refreshNotice();
     }
 
+    /** Una sola fuente a la vez: el PC por la red o el micrófono de aquí. */
+    private void startSource() {
+        micFailed = false;
+        if (device.getBoolean(SettingsPanel.USE_MIC, false) && !canRecord()) // le quitaron el permiso
+            device.edit().putBoolean(SettingsPanel.USE_MIC, false).apply();
+        remote.mic = device.getBoolean(SettingsPanel.USE_MIC, false) ? mic : null;
+        if (remote.mic != null) {
+            mic.start();
+            return;
+        }
+        if (multicast != null) multicast.acquire();
+        if (wifi != null) wifi.acquire();
+        root.post(listen);
+    }
+
+    private void stopSource() {
+        root.removeCallbacks(listen);
+        mic.stop();
+        Native.stop();
+        if (multicast != null) multicast.release();
+        if (wifi != null) wifi.release();
+    }
+
     private void listen() {
-        if (running && !Native.start()) root.postDelayed(this::listen, 1000);
+        if (!Native.start()) root.postDelayed(listen, 1000);
+    }
+
+    private boolean canRecord() {
+        return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void useMic(boolean on) {
+        if (on && !canRecord()) {
+            requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 1);
+            return;
+        }
+        if (on == (remote.mic != null) && !micFailed) return;
+        stopSource();
+        device.edit().putBoolean(SettingsPanel.USE_MIC, on).apply();
+        startSource();
+        if (shownTables != null) panel.rebuild();
+        connectionChanged();
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        if (results.length == 0) return; // cancelado
+        if (results[0] == PackageManager.PERMISSION_GRANTED) useMic(true);
+        else Toast.makeText(this, R.string.mic_denied, Toast.LENGTH_LONG).show();
     }
 
     @Override protected void onStop() {
@@ -272,10 +336,8 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
         root.removeCallbacks(refresh);
         Choreographer.getInstance().removeFrameCallback(this);
         spectrum.onPause();
-        Native.stop();
+        stopSource();
         unregisterReceiver(batteryReceiver);
-        if (multicast != null) multicast.release();
-        if (wifi != null) wifi.release();
         super.onStop();
     }
 
@@ -305,10 +367,16 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
 
     @Override public void connectionChanged() {
         String ip = ownIp();
-        status.setText(remote.peer != null ? remote.peer : getString(R.string.offline));
-        dim.setVisibility(remote.hasState && remote.peer == null ? View.VISIBLE : View.GONE);
-        waiting.setVisibility(remote.peer == null ? View.VISIBLE : View.GONE);
-        if (remote.peer != null) return;
+        boolean own = remote.mic != null, on = own ? !micFailed : remote.peer != null;
+        status.setText(!on ? getString(R.string.offline) : own ? getString(R.string.microphone) : remote.peer);
+        dim.setVisibility(remote.hasState && !on ? View.VISIBLE : View.GONE);
+        notice.setVisibility(on ? View.GONE : View.VISIBLE);
+        if (on) return;
+        other.setText(own ? R.string.use_pc : R.string.use_mic);
+        if (own) {
+            waiting.setText(R.string.mic_failed);
+            return;
+        }
 
         // Sin conexión: qué hacer y la IP en grande, encima del último espectro.
         SpannableStringBuilder t = new SpannableStringBuilder();
@@ -332,7 +400,7 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
     // Sin conexión, la IP puede cambiar o llegar tarde.
     private void refreshNotice() {
         if (!running) return;
-        if (remote.peer == null) connectionChanged();
+        if (remote.mic == null && remote.peer == null) connectionChanged();
         root.postDelayed(refresh, 3000);
     }
 

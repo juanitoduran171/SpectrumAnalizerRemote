@@ -19,6 +19,8 @@ Your DAW's spectrum analyzer on an iPad or Android screen, over Wi-Fi. It is a p
 
 No DAW? The **PC app** sends whatever is playing on Windows, or an audio input on Windows and Mac.
 
+No PC? On **Android**, the app can also analyze the phone or tablet’s **microphone**.
+
 You only need one of the two device apps. They show up in English or Spanish, depending on the device language.
 
 ## Install
@@ -74,6 +76,15 @@ ssh -oHostKeyAlgorithms=+ssh-rsa root@IPAD_IP "dpkg -i /var/root/com.estudio.sev
 | Tap | Show or hide the bar with Settings, Freeze and Reset |
 | Double tap | Reset peaks and averages |
 | Hold and drag | Read frequency and level |
+
+### With the microphone (Android)
+
+No PC or Wi-Fi needed: tap **Use the microphone** on the waiting screen and allow access. To switch between **PC** and **Microphone** later, go to **Settings > This device > Audio from**.
+
+- **Microphone gain** moves the whole spectrum up or down. Levels are relative: this is not a calibrated sound level meter.
+- What you see includes the response of the microphone itself, which on a phone usually loses low end.
+- The microphone has its own settings and color schemes, stored on the device.
+- Audio is never recorded or sent anywhere, and the app stops listening when you leave it.
 
 ### Settings
 

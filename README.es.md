@@ -19,6 +19,8 @@ El analizador de espectro de tu DAW en la pantalla de un iPad o un Android, por 
 
 ¿Sin DAW? La **app de PC** envía lo que suena en Windows, o una entrada de audio en Windows y Mac.
 
+¿Sin PC? En **Android**, la app también analiza el **micrófono** del teléfono o la tableta.
+
 Solo necesitas una de las dos apps de dispositivo. Salen en español o inglés según el idioma del dispositivo.
 
 ## Instalación
@@ -74,6 +76,15 @@ ssh -oHostKeyAlgorithms=+ssh-rsa root@IP_DEL_IPAD "dpkg -i /var/root/com.estudio
 | Un toque | Mostrar u ocultar la barra con Ajustes, Congelar y Reiniciar |
 | Doble toque | Reiniciar picos y promedios |
 | Mantener y arrastrar | Leer frecuencia y nivel |
+
+### Con el micrófono (Android)
+
+Sin PC ni Wi-Fi: toca **Usar el micrófono** en la pantalla de espera y permite el acceso. Para cambiar entre **PC** y **Micrófono** más tarde, ve a **Ajustes > Este dispositivo > Audio de**.
+
+- **Ganancia del micrófono** sube o baja todo el espectro. Los niveles son relativos: no es un sonómetro calibrado.
+- Lo que ves incluye la respuesta del propio micrófono, que en un teléfono suele perder graves.
+- El micrófono tiene sus propios ajustes y esquemas de color, guardados en el dispositivo.
+- El audio no se graba ni sale del dispositivo, y se deja de escuchar al salir de la app.
 
 ### Ajustes
 

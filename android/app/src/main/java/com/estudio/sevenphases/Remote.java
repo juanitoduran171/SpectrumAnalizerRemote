@@ -29,6 +29,7 @@ final class Remote implements Native.Listener {
     boolean keepColors, hasState;
     String peer;
     Listener listener;
+    Mic mic; // si no es null, las órdenes van a él y no al PC
 
     private int bands;
     private double freqMin, freqMax;
@@ -98,7 +99,8 @@ final class Remote implements Native.Listener {
         } catch (JSONException e) {
             return;
         }
-        Native.send(o.toString().getBytes(StandardCharsets.UTF_8));
+        if (mic != null) mic.execute(o);
+        else Native.send(o.toString().getBytes(StandardCharsets.UTF_8));
     }
 
     void setValue(int index, int value) {

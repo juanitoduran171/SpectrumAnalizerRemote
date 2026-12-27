@@ -32,11 +32,13 @@ final class SettingsPanel extends LinearLayout {
     private static final String[] GROUPS = {"Input", "Level", "Peak", "Peak Hold", "Average"};
 
     // Preferencias de este dispositivo, no del plugin
-    static final String KEEP_AWAKE = "keepAwake", SHOW_BATTERY = "showBattery";
+    static final String KEEP_AWAKE = "keepAwake", SHOW_BATTERY = "showBattery", USE_MIC = "useMic", MIC_GAIN = "micGain";
+    static final int GAIN = 20, MAX_GAIN = 60; // dB
 
     private final Remote remote;
     private final SharedPreferences device;
     private final Runnable deviceChanged;
+    private final Source source;
     private final Button[] tabs = new Button[3];
     private final LinearLayout[] pages = new LinearLayout[3];
     private final ScrollView[] scrolls = new ScrollView[3];
@@ -51,8 +53,11 @@ final class SettingsPanel extends LinearLayout {
     private int well;
     private boolean updating;
 
-    SettingsPanel(Activity a, Remote remote, SharedPreferences device, Runnable deviceChanged) {
+    interface Source { void use(boolean mic); }
+
+    SettingsPanel(Activity a, Remote remote, SharedPreferences device, Runnable deviceChanged, Source source) {
         super(a);
+        this.source = source;
         this.device = device;
         this.deviceChanged = deviceChanged;
         this.remote = remote;
@@ -266,6 +271,42 @@ final class SettingsPanel extends LinearLayout {
         pages[1].addView(line);
     }
 
+    private void sourceRows() {
+        boolean mic = remote.mic != null;
+        TextView title = label(text(R.string.audio_from), Color.WHITE, 15);
+        title.setPadding(0, dp(6), 0, dp(6));
+        pages[1].addView(title);
+        LinearLayout line = horizontal();
+        for (int i = 0; i < 2; i++) {
+            final boolean own = i == 1;
+            Button b = button(text(own ? R.string.microphone : R.string.pc), v -> source.use(own));
+            b.setTextSize(13);
+            if (own == mic) paint(b, ACCENT, 0);
+            line.addView(b, weight(1, 36, i > 0 ? 4 : 0));
+        }
+        pages[1].addView(line);
+        if (!mic) return;
+
+        line = horizontal();
+        line.setPadding(0, dp(12), 0, 0);
+        line.addView(label(text(R.string.mic_gain), Color.WHITE, 15), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        final TextView value = label("", 0xffbfbfbf, 15);
+        line.addView(value);
+        pages[1].addView(line);
+        SeekBar gain = new SeekBar(getContext());
+        gain.setMax(MAX_GAIN);
+        gain.setOnSeekBarChangeListener(new Drag() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                value.setText(String.format(Locale.US, "+%d dB", p));
+                if (!user) return;
+                device.edit().putInt(MIC_GAIN, p).apply();
+                deviceChanged.run();
+            }
+        });
+        gain.setProgress(device.getInt(MIC_GAIN, GAIN));
+        pages[1].addView(gain, new LayoutParams(LayoutParams.MATCH_PARENT, dp(40)));
+    }
+
     void rebuild() {
         for (LinearLayout p : pages) p.removeAllViews();
         rows.clear();
@@ -286,6 +327,7 @@ final class SettingsPanel extends LinearLayout {
         pages[0].addView(line);
 
         header(pages[1], text(R.string.this_device));
+        sourceRows();
         deviceSwitch(text(R.string.keep_awake), KEEP_AWAKE);
         deviceSwitch(text(R.string.show_battery), SHOW_BATTERY);
         for (String group : GROUPS) {
@@ -293,6 +335,7 @@ final class SettingsPanel extends LinearLayout {
             for (int i = 0; params != null && i < params.length() && i < Remote.SETTINGS; i++) {
                 JSONObject t = params.optJSONObject(i);
                 if (t == null || !group.equals(t.optString("group"))) continue;
+                if (i == 0 && remote.mic != null) continue; // el micrófono es mono: no hay canal que elegir
                 Row r = new Row(t, i);
                 rows.add(r);
                 pages[1].addView(r.view);

@@ -24,6 +24,12 @@ final class Native {
     static native boolean glInit();
     static native void glDraw(int w, int h, int texture, float scale, boolean frozen);
 
+    // Micrófono (mic.cpp)
+    static native String micTables();
+    static native double[] micConfigure(double rate, int bandsPerOctave);
+    static native void micReset();
+    static native void micProcess(short[] audio, int samples, float gain, int[] values);
+
     // Llegan en el hilo de red.
     static void onMessage(char type, byte[] data) {
         Listener l = listener;
