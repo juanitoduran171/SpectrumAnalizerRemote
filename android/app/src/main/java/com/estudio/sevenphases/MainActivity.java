@@ -87,7 +87,7 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
         notice.setGravity(Gravity.CENTER_HORIZONTAL);
         notice.setPadding(dp(24), dp(24), dp(24), dp(10));
         notice.setBackgroundColor(0xeb171717);
-        notice.addView(waiting);
+        notice.addView(waiting, new LinearLayout.LayoutParams(-2, -2)); // por defecto tomaría el ancho del botón y cortaría la IP
         LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(-2, -2);
         under.topMargin = dp(10);
         notice.addView(other, under);
