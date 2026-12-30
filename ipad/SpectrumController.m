@@ -248,6 +248,8 @@
         [self stopMic];
         return;
     }
+    if ([UIApplication sharedApplication].applicationState != UIApplicationStateActive)
+        return; // en plena alarma o llamada no se puede abrir; refreshNotice lo reintenta
     _remote.mic = _mic;
     if (![_mic start]) {
         [self stopMic];
