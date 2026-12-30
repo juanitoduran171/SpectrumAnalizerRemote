@@ -55,3 +55,17 @@
 "This device" = "Este dispositivo";
 "Keep screen on" = "Mantener pantalla encendida";
 "Show battery" = "Mostrar batería";
+"Always" = "Siempre";
+"With connection" = "Con conexión";
+"Microphone" = "Micrófono";
+"Microphone when not connected" = "Micrófono sin conexión";
+"Microphone gain" = "Ganancia del micrófono";
+"Use the microphone" = "Usar el micrófono";
+"Turn off the microphone" = "Apagar el micrófono";
+"Connect the PC to %@" = "Conecta el PC a %@";
+"no Wi-Fi" = "sin Wi-Fi";
+"The microphone can’t be opened" = "No se puede abrir el micrófono";
+"Another app may be using it." = "Quizá lo está usando otra app.";
+"Allow it in Settings > Privacy > Microphone." = "Permítelo en Ajustes > Privacidad > Micrófono.";
+"Notes" = "Notas";
+"Close" = "Cerrar";

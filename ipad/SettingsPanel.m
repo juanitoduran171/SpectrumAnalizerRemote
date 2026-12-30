@@ -5,7 +5,7 @@ UIColor *SphColor(uint32_t c)
     return [UIColor colorWithRed:(c >> 16 & 255) / 255. green:(c >> 8 & 255) / 255. blue:(c & 255) / 255. alpha:(c >> 24) / 255.];
 }
 
-NSString *const SphKeepAwake = @"keepAwake", *const SphShowBattery = @"showBattery";
+NSString *const SphKeepAwake = @"keepAwakeMode", *const SphShowBattery = @"showBattery", *const SphAutoMic = @"autoMic", *const SphMicGain = @"micGain";
 
 static const CGFloat Margin = 16;
 
@@ -140,6 +140,8 @@ static const CGFloat Margin = 16;
     UISlider *_mix[4];
     UILabel *_mixText[4];
     UISwitch *_keep;
+    ParamRow *_autoMic;
+    UIButton *_micButton;
     UIView *_schemeList;
     UITextField *_schemeName;
     NSArray *_shownSchemes;
@@ -211,6 +213,8 @@ static const CGFloat Margin = 16;
 
 - (void)rebuild
 {
+    [self endEditing:YES];
+    _rows = nil;
     for (int i = 0; i < 3; i++) {
         [_page[i] removeFromSuperview];
         _page[i] = [UIScrollView new];
@@ -244,20 +248,47 @@ static const CGFloat Margin = 16;
     y = 0;
     [_page[1] addSubview:[self header:@"This device" at:y]];
     y += 34;
-    NSArray *prefs = @[SphKeepAwake, SphShowBattery], *titles = @[@"Keep screen on", @"Show battery"];
-    for (NSUInteger i = 0; i < prefs.count; i++) {
-        ParamRow *row = [[ParamRow alloc] initWithTable:@{@"label": titles[i], @"unit": @"bool", @"max": @1} index:-1 width:width];
+    const BOOL mic = _remote.mic != nil;
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    __weak SettingsPanel *me = self;
+    NSMutableArray *prefs = [@[
+        @[SphAutoMic, @{@"label": @"Microphone when not connected", @"unit": @"bool", @"max": @1}],
+        @[SphKeepAwake, @{@"label": @"Keep screen on", @"unit": @"Always, With connection, No"}],
+        @[SphShowBattery, @{@"label": @"Show battery", @"unit": @"bool", @"max": @1}]] mutableCopy];
+    if (mic)
+        [prefs insertObject:@[SphMicGain, @{@"label": @"Microphone gain", @"unit": @"dB", @"max": @60}] atIndex:1];
+    for (NSArray *p in prefs) {
+        NSString *key = p[0];
+        ParamRow *row = [[ParamRow alloc] initWithTable:p[1] index:-1 width:width];
         row.frame = CGRectOffset(row.bounds, 0, y);
-        row.value = [[NSUserDefaults standardUserDefaults] boolForKey:prefs[i]];
-        NSString *key = prefs[i];
-        __weak SettingsPanel *me = self;
+        row.value = (int) [d integerForKey:key];
         row.changed = ^(int v) {
-            [[NSUserDefaults standardUserDefaults] setBool:v != 0 forKey:key];
+            if (key == SphAutoMic) { // antes de guardarlo hay que pedir permiso
+                if (me.onAutoMic)
+                    me.onAutoMic(v != 0);
+                return;
+            }
+            [[NSUserDefaults standardUserDefaults] setInteger:v forKey:key];
             if (me.onDevicePrefs)
                 me.onDevicePrefs();
         };
         y += row.bounds.size.height;
         [_page[1] addSubview:row];
+        if (key == SphAutoMic) {
+            _autoMic = row;
+            _micButton = [self button:@"" frame:CGRectMake(Margin, y + 4, w, 42) action:@selector(micButton)];
+            [_page[1] addSubview:_micButton];
+            y += 54;
+        }
+    }
+    [self refreshMic];
+    if (!_remote.tables) { // todavía no ha habido con quién hablar
+        _page[1].contentSize = CGSizeMake(width, y + 16);
+        for (UIView *v in [_page[0].subviews copy])
+            [v removeFromSuperview];
+        [self setNeedsLayout];
+        [self tabChanged];
+        return;
     }
     _rows = [NSMutableArray new];
     NSArray *params = _remote.tables[@"params"];
@@ -266,7 +297,7 @@ static const CGFloat Margin = 16;
         [_page[1] addSubview:[self header:group at:y]];
         y += 34;
         for (int i = 0; i < (int) params.count && i < settingsCount; i++) {
-            if (![params[i][@"group"] isEqual:group])
+            if (![params[i][@"group"] isEqual:group] || (mic && i == inputChannel)) // el micrófono es mono
                 continue;
             ParamRow *row = [[ParamRow alloc] initWithTable:params[i] index:i width:width];
             row.frame = CGRectOffset(row.bounds, 0, y);
@@ -330,8 +361,23 @@ static const CGFloat Margin = 16;
     [self refresh];
 }
 
+// El micrófono sólo se usa sin conexión.
+- (void)refreshMic
+{
+    _autoMic.value = [[NSUserDefaults standardUserDefaults] boolForKey:SphAutoMic];
+    [_micButton setTitle:_remote.mic ? L(@"Turn off the microphone") : L(@"Use the microphone") forState:UIControlStateNormal];
+    _micButton.enabled = !_remote.peer;
+}
+
+- (void)micButton
+{
+    if (self.onMicButton)
+        self.onMicButton();
+}
+
 - (void)refresh
 {
+    [self refreshMic];
     if (!_remote.hasState || !_rows)
         return;
     const SphState s = _remote.state;

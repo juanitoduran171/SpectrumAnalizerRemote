@@ -50,6 +50,7 @@ public:
         devices.addChangeListener (this);
 
         editor.reset (processor.createEditor());
+        editor->setResizable (false, false); // el tamaño lo da la ventana
         addAndMakeVisible (*editor);
         caption.setText (tr ("Audio to analyze", "Audio que se analiza"), juce::dontSendNotification);
         caption.setColour (juce::Label::textColourId, juce::Colour (0xffa0a0a0));
@@ -59,7 +60,7 @@ public:
         addAndMakeVisible (warning);
         addAndMakeVisible (choice);
         choice.onChange = [this] { choose (choice.getSelectedId() - 1); };
-        setSize (420, 268);
+        setSize (editor->getWidth(), editor->getHeight() + below);
 
         list();
         juce::RuntimePermissions::request (juce::RuntimePermissions::recordAudio,
@@ -84,13 +85,16 @@ public:
     void paint (juce::Graphics& g) override { g.fillAll (juce::Colour (0xff181818)); }
     void resized() override
     {
-        editor->setTopLeftPosition (0, 0);
-        caption.setBounds (16, 178, getWidth() - 32, 22);
-        choice.setBounds (20, 202, getWidth() - 40, 28);
-        warning.setBounds (16, 236, getWidth() - 32, 24);
+        const int y = getHeight() - below;
+        editor->setBounds (0, 0, getWidth(), y);
+        caption.setBounds (16, y + 8, getWidth() - 32, 22);
+        choice.setBounds (20, y + 32, getWidth() - 40, 28);
+        warning.setBounds (16, y + 66, getWidth() - 32, 24);
     }
 
 private:
+    static constexpr int below = 98; // lo que va debajo de la ventana del plugin
+
     void list()
     {
         ids.clear();
@@ -188,6 +192,8 @@ public:
     {
         setUsingNativeTitleBar (true);
         setContentOwned (new Content (f), true);
+        setResizable (true, false);
+        setResizeLimits (380, 380, 1600, 1400);
         centreWithSize (getWidth(), getHeight());
         setVisible (true);
     }

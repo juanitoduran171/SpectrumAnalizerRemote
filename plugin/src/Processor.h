@@ -37,6 +37,11 @@ public:
     juce::String getManualHost() const;
     void setManualHost (const juce::String&);
 
+    // Cuaderno de notas: se guarda con el proyecto y se lee en el dispositivo.
+    juce::String getNotes() const;
+    void setNotes (const juce::String&);
+    juce::Point<int> editorSize { 460, 440 }; // el de la última vez que se abrió
+
     Link link;
 
 private:
@@ -67,5 +72,6 @@ private:
     juce::Array<juce::var> queue;
 
     mutable juce::CriticalSection prefsLock;
+    juce::String notes; // también con prefsLock
     juce::var prefs; // compartido entre proyectos: valores por defecto, esquemas, IP
 };

@@ -351,11 +351,30 @@ void Processor::setManualHost (const String& h)
     link.setManualHost (h);
 }
 
+String Processor::getNotes() const
+{
+    const juce::ScopedLock sl (prefsLock);
+    return notes;
+}
+
+void Processor::setNotes (const String& n)
+{
+    {
+        const juce::ScopedLock sl (prefsLock);
+        if (notes == n)
+            return;
+        notes = n;
+    }
+    link.publishNotes (n);
+    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); // que el DAW ofrezca guardar
+}
+
 void Processor::getStateInformation (juce::MemoryBlock& block)
 {
     auto o = makeObject();
     for (int i = 0; i < sa::settingsCount; ++i) put (o, sa::descriptors[i].id, value (i));
     for (int i = 0; i < sa::colorsCount; ++i)   put (o, sa::colors[i].id, (juce::int64) colors[i].load());
+    put (o, "notes", getNotes());
     const auto s = juce::JSON::toString (o, true);
     block.replaceAll (s.toRawUTF8(), s.getNumBytesAsUTF8());
 }
@@ -374,6 +393,15 @@ void Processor::setStateInformation (const void* data, int size)
     for (int i = 0; i < sa::colorsCount; ++i)
         colors[i] = (uint32_t) (juce::int64) o.getProperty (sa::colors[i].id, (juce::int64) colors[i].load());
     stateDirty = true;
+    if (o.hasProperty ("notes"))
+    {
+        const auto n = o["notes"].toString();
+        {
+            const juce::ScopedLock sl (prefsLock);
+            notes = n;
+        }
+        link.publishNotes (n);
+    }
 }
 
 juce::AudioProcessorEditor* Processor::createEditor() { return new Editor (*this); }

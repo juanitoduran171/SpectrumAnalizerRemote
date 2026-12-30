@@ -19,7 +19,7 @@ Your DAW's spectrum analyzer on an iPad or Android screen, over Wi-Fi. It is a p
 
 No DAW? The **PC app** sends whatever is playing on Windows, or an audio input on Windows and Mac.
 
-No PC? On **Android**, the app can also analyze the phone or tablet’s **microphone**.
+No PC? Both apps can also analyze the device’s **microphone**.
 
 You only need one of the two device apps. They show up in English or Spanish, depending on the device language.
 
@@ -58,11 +58,11 @@ With OpenSSH installed on the iPad, put [`instalar-ipad.cmd`](ipad/instalar-ipad
 To do it by hand, run these from the folder that has the `.deb` (replace `IPAD_IP`):
 
 ```
-scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.3.1_iphoneos-arm.deb root@IPAD_IP:/var/root/
+scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.4.0_iphoneos-arm.deb root@IPAD_IP:/var/root/
 ```
 
 ```
-ssh -oHostKeyAlgorithms=+ssh-rsa root@IPAD_IP "dpkg -i /var/root/com.estudio.sevenphases_0.3.1_iphoneos-arm.deb"
+ssh -oHostKeyAlgorithms=+ssh-rsa root@IPAD_IP "dpkg -i /var/root/com.estudio.sevenphases_0.4.0_iphoneos-arm.deb"
 ```
 
 ## Use
@@ -77,12 +77,18 @@ ssh -oHostKeyAlgorithms=+ssh-rsa root@IPAD_IP "dpkg -i /var/root/com.estudio.sev
 | Double tap | Reset peaks and averages |
 | Hold and drag | Read frequency and level |
 
-### With the microphone (Android)
+### Notes
 
-No PC or Wi-Fi needed: tap **Use the microphone** on the waiting screen and allow access. To switch between **PC** and **Microphone** later, go to **Settings > This device > Audio from**.
+The plugin window has a **notes** pad. What you write is saved with the DAW project. If there are notes, a message icon shows next to the battery on the device: tap it to read them.
 
-- **Microphone gain** moves the whole spectrum up or down. Levels are relative: this is not a calibrated sound level meter.
-- What you see includes the response of the microphone itself, which on a phone usually loses low end.
+### With the microphone
+
+When no PC is connected, the app can analyze what the device hears.
+
+- **By hand:** tap **Use the microphone** on the waiting screen.
+- **Automatic:** turn on **Settings > This device > Microphone when not connected**. It starts a few seconds after the PC goes away.
+- **It turns off by itself when the PC connects.** Until then, the IP to connect to is shown at the top right.
+- **Microphone gain** moves the whole spectrum up or down. Levels are relative: this is not a calibrated sound level meter, and what you see includes the response of the microphone itself.
 - The microphone has its own settings and color schemes, stored on the device.
 - Audio is never recorded or sent anywhere, and the app stops listening when you leave it.
 
@@ -91,7 +97,7 @@ No PC or Wi-Fi needed: tap **Use the microphone** on the waiting screen and allo
 <img src="images/settings-en.png" width="720" alt="Settings panel">
 
 - **Presets**: the original ones, plus **Logic**, similar to Logic's analyzer.
-- **Settings**: channel, bands per octave, range, peak, peak hold and average. **This device** has *Keep screen on* and *Show battery*.
+- **Settings**: channel, bands per octave, range, peak, peak hold and average. **This device** has the microphone, *Show battery* and *Keep screen on*: always, only while the PC is connected, or never.
 - **Colors**: every color, and your own saved schemes.
 
 Analyzer settings are saved with the DAW project and can be automated.
@@ -107,7 +113,7 @@ Analyzer settings are saved with the DAW project and can be automated.
 
 ## Good to know
 
-- The plugin does not change your audio. Only spectrum levels travel over the network, never audio.
+- The plugin does not change your audio. Only spectrum levels and your notes travel over the network, never audio.
 - There is no password or encryption: anyone on your Wi-Fi can connect to the app. Use it on a network you trust.
 - It uses the original's filter bank, not an FFT. `tests/compare.sh` checks it against the original code.
 - It redraws every 16 ms instead of 48, with the same decay and average times.

@@ -29,7 +29,9 @@ static void message(void *c, char type, const uint8_t *d, size_t n)
     if (type == 'F') {
         sph_parse_frame(&frame, d, n) ? bad++ : frames++;
     } else if (n < sizeof lastState) {
-        if (type == 'H')
+        if (type == 'N')
+            printf("N %.*s\n", (int) n, (const char *) d);
+        else if (type == 'H')
             printf("H %zu bytes: %.90s...\n", n, (const char *) d);
         else {
             memcpy(lastState, d, n);

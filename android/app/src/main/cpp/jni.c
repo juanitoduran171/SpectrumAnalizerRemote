@@ -1,3 +1,4 @@
+#include "local.h"
 #include "scene.h"
 #include "server.h"
 #include <jni.h>
@@ -169,15 +170,38 @@ FN(void, glDraw)(JNIEnv *e, jclass c, jint w, jint h, jint texture, jfloat scale
     sph_gl_draw(&s, &l, &shown, (unsigned) texture, scale);
 }
 
-// Cuadro del micrófono, ya calculado aquí mismo.
-void sph_local_frame(int bands, const double *peak, const double *hold, const double *avrg)
+// ---------------------------------------------------------------------------
+// Micrófono (local.cpp). Todo en el hilo que graba, salvo las tablas.
+
+FN(jstring, micTables)(JNIEnv *e, jclass c) { return (*e)->NewStringUTF(e, sph_local_tables()); }
+FN(void, micReset)(JNIEnv *e, jclass c) { sph_local_reset(); }
+
+// {bandas, freqMin, freqMax}
+FN(jdoubleArray, micConfigure)(JNIEnv *e, jclass c, jdouble rate, jint choice)
 {
-    SphFrame f = {bands < SPH_BANDS ? bands : SPH_BANDS};
-    for (int i = 0; i < f.bands; i++) {
-        f.peak[i] = (float) peak[i];
-        f.hold[i] = (float) hold[i];
-        f.avrg[i] = (float) avrg[i];
-    }
+    SphState s;
+    sph_local_configure(rate, choice, &s);
+    const jdouble v[3] = {s.bands, s.freqMin, s.freqMax};
+    jdoubleArray a = (*e)->NewDoubleArray(e, 3);
+    if (a)
+        (*e)->SetDoubleArrayRegion(e, a, 0, 3, v);
+    return a;
+}
+
+// 16 ms de audio mono -> un cuadro
+FN(void, micProcess)(JNIEnv *e, jclass c, jshortArray audio, jint samples, jfloat gain, jintArray settings)
+{
+    jint v[settingsCount];
+    jshort in[1024];
+    if (samples > 1024)
+        samples = 1024;
+    (*e)->GetIntArrayRegion(e, settings, 0, settingsCount, v);
+    (*e)->GetShortArrayRegion(e, audio, 0, samples, in);
+    if ((*e)->ExceptionCheck(e))
+        return;
+    SphFrame f;
+    sph_local_feed(in, samples, gain);
+    sph_local_tick(v, &f);
     pthread_mutex_lock(&lock);
     incoming = f;
     fresh = 1;

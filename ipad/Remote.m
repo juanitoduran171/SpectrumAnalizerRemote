@@ -1,4 +1,5 @@
 #import "Remote.h"
+#import "Mic.h"
 #import "server.h"
 #import <QuartzCore/QuartzCore.h>
 #import <pthread.h>
@@ -25,6 +26,11 @@ static void on_message(void *context, char type, const uint8_t *data, size_t siz
         pthread_mutex_unlock(&self->_lock);
         return;
     }
+    if (type == 'N') {
+        NSString *text = [[NSString alloc] initWithBytes:data length:size encoding:NSUTF8StringEncoding];
+        dispatch_async(dispatch_get_main_queue(), ^{ [self takeNotes:text]; });
+        return;
+    }
     @autoreleasepool {
         id json = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:data length:size] options:0 error:NULL];
         if (![json isKindOfClass:[NSDictionary class]])
@@ -44,6 +50,8 @@ static void on_connection(void *context, const char *ip)
     NSString *peer = ip ? @(ip) : nil;
     dispatch_async(dispatch_get_main_queue(), ^{
         self->_peer = peer;
+        if (peer)
+            [self takeNotes:nil]; // las de otra pista; las de ésta llegan enseguida
         if (self.onConnection)
             self.onConnection();
     });
@@ -54,6 +62,22 @@ static void on_connection(void *context, const char *ip)
     if ((self = [super init]))
         pthread_mutex_init(&_lock, NULL);
     return self;
+}
+
+- (void)takeNotes:(NSString *)text
+{
+    text = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length ? text : nil;
+    if (text == _notes || [text isEqualToString:_notes])
+        return;
+    _notes = text;
+    if (self.onNotes)
+        self.onNotes();
+}
+
+- (void)useTables:(NSDictionary *)tables state:(NSDictionary *)state
+{
+    _tables = tables;
+    [self apply:state];
 }
 
 - (BOOL)start
@@ -121,6 +145,10 @@ static void on_connection(void *context, const char *ip)
 
 - (void)send:(NSDictionary *)command
 {
+    if (_mic) {
+        [_mic execute:command];
+        return;
+    }
     NSData *d = [NSJSONSerialization dataWithJSONObject:command options:0 error:NULL];
     if (d)
         sph_send_command(d.bytes, d.length);

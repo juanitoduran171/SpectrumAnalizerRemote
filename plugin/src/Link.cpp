@@ -23,6 +23,13 @@ void Link::publishState (const juce::String& json)
     ++stateSeq;
 }
 
+void Link::publishNotes (const juce::String& n)
+{
+    const juce::ScopedLock sl (lock);
+    notes = n;
+    ++notesSeq;
+}
+
 void Link::publishFrame (const void* data, size_t size)
 {
     const juce::ScopedLock sl (lock);
@@ -127,7 +134,7 @@ void Link::serve (juce::StreamingSocket& s)
     if (! send (s, 'H', hello.toRawUTF8(), hello.getNumBytesAsUTF8()))
         return;
 
-    int sentState = -1, sentFrame = -1;
+    int sentState = -1, sentFrame = -1, sentNotes = -1;
     auto lastWritable = juce::Time::getMillisecondCounter();
     juce::MemoryBlock in;
 
@@ -173,11 +180,13 @@ void Link::serve (juce::StreamingSocket& s)
         }
         lastWritable = now;
 
-        juce::String newState;
+        juce::String newState, newNotes;
+        bool sendNotes = false;
         juce::MemoryBlock newFrame;
         {
             const juce::ScopedLock sl (lock);
             if (sentState != stateSeq && state.isNotEmpty()) { newState = state; sentState = stateSeq; }
+            if (sentNotes != notesSeq) { newNotes = notes; sentNotes = notesSeq; sendNotes = true; }
             if (sentFrame != frameSeq) { newFrame = frame; sentFrame = frameSeq; }
         }
         if (newState.isNotEmpty())
@@ -185,6 +194,8 @@ void Link::serve (juce::StreamingSocket& s)
             if (! send (s, 'S', newState.toRawUTF8(), newState.getNumBytesAsUTF8()))
                 return;
         }
+        if (sendNotes && ! send (s, 'N', newNotes.toRawUTF8(), newNotes.getNumBytesAsUTF8()))
+            return;
         if (! newFrame.isEmpty())
         {
             if (! send (s, 'F', newFrame.getData(), newFrame.getSize()))

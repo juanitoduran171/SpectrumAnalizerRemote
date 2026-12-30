@@ -13,7 +13,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
-import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
 import java.util.TreeSet;
 import org.json.JSONArray;
@@ -22,8 +21,6 @@ import org.json.JSONObject;
 
 /** Hace de plugin dentro del dispositivo: oye el micrófono, guarda los ajustes y atiende las mismas órdenes. */
 final class Mic {
-    private static final int[] BANDS_PER_OCTAVE = {3, 4, 6};
-
     private final Context context;
     private final Remote remote;
     private final Runnable failed;
@@ -84,7 +81,6 @@ final class Mic {
 
     void start() {
         if (worker != null) return;
-        remote.message('H', tables.toString().getBytes(StandardCharsets.UTF_8));
         worker = new Worker();
         worker.start();
     }
@@ -107,10 +103,9 @@ final class Mic {
         for (JSONObject o : new JSONObject[] {tables.optJSONObject("factorySchemes"), schemes})
             for (Iterator<String> k = o.keys(); k.hasNext();) names.add(k.next());
         try {
-            remote.message('S', new JSONObject().put("values", json(values, false)).put("colors", json(colors, true))
+            remote.use(tables, new JSONObject().put("values", json(values, false)).put("colors", json(colors, true))
                     .put("schemes", new JSONArray(names)).put("keepColors", prefs.getBoolean("keepColors", true))
-                    .put("bands", (int) range[0]).put("freqMin", range[1]).put("freqMax", range[2])
-                    .toString().getBytes(StandardCharsets.UTF_8));
+                    .put("bands", (int) range[0]).put("freqMin", range[1]).put("freqMax", range[2]));
         } catch (JSONException ignored) {
         }
     }
@@ -203,14 +198,14 @@ final class Mic {
         }
 
         private void listen(AudioRecord r) {
-            int bpo = -1;
+            int bands = -1;
             short[] audio = new short[r.getSampleRate() * 16 / 1000];
             long next = 0;
             while (running) {
                 int[] v = values;
-                if (bpo != v[Remote.BANDS]) {
-                    bpo = v[Remote.BANDS];
-                    range = Native.micConfigure(r.getSampleRate(), BANDS_PER_OCTAVE[bpo]);
+                if (bands != v[Remote.BANDS]) {
+                    bands = v[Remote.BANDS];
+                    range = Native.micConfigure(r.getSampleRate(), bands);
                     main.post(Mic.this::publish);
                 }
                 if (reset) {

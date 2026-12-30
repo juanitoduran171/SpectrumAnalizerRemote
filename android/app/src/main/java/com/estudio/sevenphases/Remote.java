@@ -21,6 +21,7 @@ final class Remote implements Native.Listener {
     interface Listener {
         void stateChanged();
         void connectionChanged();
+        void notesChanged();
     }
 
     JSONObject tables;          // 'H': params, colors, presets
@@ -28,6 +29,7 @@ final class Remote implements Native.Listener {
     int[] values = new int[SETTINGS], colors = new int[COLORS];
     boolean keepColors, hasState;
     String peer;
+    String notes = "";          // apuntes del plugin
     Listener listener;
     Mic mic; // si no es null, las órdenes van a él y no al PC
 
@@ -38,6 +40,11 @@ final class Remote implements Native.Listener {
     private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override public void message(final char type, byte[] data) {
+        if (type == 'N') {
+            final String text = new String(data, StandardCharsets.UTF_8).trim();
+            main.post(() -> takeNotes(text));
+            return;
+        }
         final JSONObject json;
         try {
             json = new JSONObject(new String(data, StandardCharsets.UTF_8));
@@ -53,8 +60,21 @@ final class Remote implements Native.Listener {
     @Override public void connection(final String ip) {
         main.post(() -> {
             peer = ip;
+            if (ip != null) takeNotes(""); // las de otra pista; las de ésta llegan enseguida
             if (listener != null) listener.connectionChanged();
         });
+    }
+
+    private void takeNotes(String text) {
+        if (text.equals(notes)) return;
+        notes = text;
+        if (listener != null) listener.notesChanged();
+    }
+
+    /** Del micrófono: sin pasar por la cola, para no llegar después de lo que mande el PC. */
+    void use(JSONObject tables, JSONObject state) {
+        this.tables = tables;
+        apply(state);
     }
 
     private void apply(final JSONObject s) {

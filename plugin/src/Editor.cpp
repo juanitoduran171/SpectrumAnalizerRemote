@@ -15,13 +15,35 @@ Editor::Editor (Processor& p) : AudioProcessorEditor (p), owner (p)
     address.onReturnKey = address.onFocusLost = [this] { owner.setManualHost (address.getText()); };
     addAndMakeVisible (caption);
     addAndMakeVisible (address);
-    setSize (420, 170);
+
+    notesCaption.setText (tr ("Notes (they show on the device)", "Notas (se ven en el dispositivo)"), juce::dontSendNotification);
+    notesCaption.setColour (juce::Label::textColourId, juce::Colour (0xffa0a0a0));
+    notes.setMultiLine (true);
+    notes.setReturnKeyStartsNewLine (true);
+    notes.setInputRestrictions (20000);
+    notes.setFont (juce::FontOptions (16.f));
+    known = owner.getNotes();
+    notes.setText (known, false);
+    notes.onTextChange = [this] { known = notes.getText(); owner.setNotes (known); };
+    addAndMakeVisible (notesCaption);
+    addAndMakeVisible (notes);
+
+    const auto size = owner.editorSize; // setResizeLimits ya puede cambiarlo
+    setResizable (true, true);
+    setResizeLimits (380, 280, 1600, 1400);
+    setSize (size.x, size.y);
     startTimerHz (5);
     timerCallback();
 }
 
 void Editor::timerCallback()
 {
+    // Sólo si cambiaron por fuera (se cargó un proyecto): nunca pisa lo que se está escribiendo.
+    if (const auto n = owner.getNotes(); n != known)
+    {
+        known = n;
+        notes.setText (n, false);
+    }
     const auto s = owner.link.getStatus();
     const auto h = owner.link.getHost();
     if (s != shown || h != host)
@@ -60,4 +82,7 @@ void Editor::resized()
 {
     caption.setBounds (16, 94, getWidth() - 32, 22);
     address.setBounds (20, 118, 200, 26);
+    notesCaption.setBounds (16, 154, getWidth() - 32, 22);
+    notes.setBounds (20, 178, getWidth() - 40, juce::jmax (40, getHeight() - 198));
+    owner.editorSize = { getWidth(), getHeight() };
 }

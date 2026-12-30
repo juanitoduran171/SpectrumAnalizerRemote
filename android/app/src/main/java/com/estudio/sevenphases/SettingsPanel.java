@@ -32,13 +32,14 @@ final class SettingsPanel extends LinearLayout {
     private static final String[] GROUPS = {"Input", "Level", "Peak", "Peak Hold", "Average"};
 
     // Preferencias de este dispositivo, no del plugin
-    static final String KEEP_AWAKE = "keepAwake", SHOW_BATTERY = "showBattery", USE_MIC = "useMic", MIC_GAIN = "micGain";
+    static final String KEEP_AWAKE = "keepAwakeMode", SHOW_BATTERY = "showBattery", AUTO_MIC = "autoMic", MIC_GAIN = "micGain";
     static final int GAIN = 20, MAX_GAIN = 60; // dB
+    static final int AWAKE_ALWAYS = 0, AWAKE_CONNECTED = 1, AWAKE_NEVER = 2;
 
     private final Remote remote;
     private final SharedPreferences device;
     private final Runnable deviceChanged;
-    private final Source source;
+    private final MicActions mic;
     private final Button[] tabs = new Button[3];
     private final LinearLayout[] pages = new LinearLayout[3];
     private final ScrollView[] scrolls = new ScrollView[3];
@@ -46,18 +47,22 @@ final class SettingsPanel extends LinearLayout {
     private final List<Button> wells = new ArrayList<>();
     private final SeekBar[] mix = new SeekBar[4];
     private final TextView[] mixText = new TextView[4];
-    private Switch keep;
+    private Switch keep, autoMic;
+    private Button micButton;
     private EditText schemeName;
     private LinearLayout schemeList;
     private List<String> shownSchemes;
     private int well;
     private boolean updating;
 
-    interface Source { void use(boolean mic); }
+    interface MicActions {
+        void auto(boolean on); // tocó el interruptor
+        void toggle();         // tocó el botón
+    }
 
-    SettingsPanel(Activity a, Remote remote, SharedPreferences device, Runnable deviceChanged, Source source) {
+    SettingsPanel(Activity a, Remote remote, SharedPreferences device, Runnable deviceChanged, MicActions mic) {
         super(a);
-        this.source = source;
+        this.mic = mic;
         this.device = device;
         this.deviceChanged = deviceChanged;
         this.remote = remote;
@@ -257,36 +262,48 @@ final class SettingsPanel extends LinearLayout {
         @Override public void onStopTrackingTouch(SeekBar s) {}
     }
 
-    private void deviceSwitch(String title, final String key) {
+    private Switch addSwitch(String title, boolean on, CompoundButton.OnCheckedChangeListener changed) {
         LinearLayout line = horizontal();
         line.setPadding(0, dp(6), 0, dp(6));
         line.addView(label(title, Color.WHITE, 15), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
         Switch s = new Switch(getContext());
-        s.setChecked(device.getBoolean(key, true));
-        s.setOnCheckedChangeListener((b, on) -> {
-            device.edit().putBoolean(key, on).apply();
-            deviceChanged.run();
-        });
+        s.setChecked(on);
+        s.setOnCheckedChangeListener(changed);
         line.addView(s);
         pages[1].addView(line);
+        return s;
     }
 
-    private void sourceRows() {
-        boolean mic = remote.mic != null;
-        TextView title = label(text(R.string.audio_from), Color.WHITE, 15);
+    private void awakeRow() {
+        TextView title = label(text(R.string.keep_awake), Color.WHITE, 15);
         title.setPadding(0, dp(6), 0, dp(6));
         pages[1].addView(title);
         LinearLayout line = horizontal();
-        for (int i = 0; i < 2; i++) {
-            final boolean own = i == 1;
-            Button b = button(text(own ? R.string.microphone : R.string.pc), v -> source.use(own));
-            b.setTextSize(13);
-            if (own == mic) paint(b, ACCENT, 0);
-            line.addView(b, weight(1, 36, i > 0 ? 4 : 0));
+        int[] names = {R.string.always, R.string.connected_only, R.string.no};
+        final Button[] choices = new Button[3];
+        for (int i = 0; i < 3; i++) {
+            final int mode = i;
+            choices[i] = button(text(names[i]), v -> {
+                device.edit().putInt(KEEP_AWAKE, mode).apply();
+                for (int k = 0; k < 3; k++) paint(choices[k], k == mode ? ACCENT : BUTTON, 0);
+                deviceChanged.run();
+            });
+            choices[i].setTextSize(13);
+            paint(choices[i], i == device.getInt(KEEP_AWAKE, AWAKE_ALWAYS) ? ACCENT : BUTTON, 0);
+            line.addView(choices[i], weight(1, 36, i > 0 ? 4 : 0));
         }
         pages[1].addView(line);
-        if (!mic) return;
+    }
 
+    /** El micrófono sólo se usa sin conexión. */
+    private void micRows() {
+        autoMic = addSwitch(text(R.string.auto_mic), device.getBoolean(AUTO_MIC, false), (b, on) -> { if (!updating) mic.auto(on); });
+        micButton = button("", v -> mic.toggle());
+        pages[1].addView(micButton, new LayoutParams(LayoutParams.MATCH_PARENT, dp(40)));
+        refreshMic();
+        if (remote.mic == null) return;
+
+        LinearLayout line;
         line = horizontal();
         line.setPadding(0, dp(12), 0, 0);
         line.addView(label(text(R.string.mic_gain), Color.WHITE, 15), new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
@@ -307,11 +324,30 @@ final class SettingsPanel extends LinearLayout {
         pages[1].addView(gain, new LayoutParams(LayoutParams.MATCH_PARENT, dp(40)));
     }
 
+    void refreshMic() {
+        if (micButton == null) return;
+        boolean was = updating;
+        updating = true;
+        autoMic.setChecked(device.getBoolean(AUTO_MIC, false));
+        updating = was;
+        micButton.setText(remote.mic != null ? R.string.mic_off : R.string.use_mic);
+        micButton.setEnabled(remote.peer == null);
+        micButton.setAlpha(remote.peer == null ? 1 : .4f);
+    }
+
     void rebuild() {
         for (LinearLayout p : pages) p.removeAllViews();
         rows.clear();
         wells.clear();
         shownSchemes = null;
+        header(pages[1], text(R.string.this_device));
+        micRows();
+        awakeRow();
+        addSwitch(text(R.string.show_battery), device.getBoolean(SHOW_BATTERY, true), (b, on) -> {
+            device.edit().putBoolean(SHOW_BATTERY, on).apply();
+            deviceChanged.run();
+        });
+        if (remote.tables == null) return; // todavía no ha habido con quién hablar
         JSONArray presets = remote.tables.optJSONArray("presets"), params = remote.tables.optJSONArray("params"), colors = remote.tables.optJSONArray("colors");
 
         for (int i = 0; presets != null && i <= presets.length(); i++) {
@@ -326,10 +362,6 @@ final class SettingsPanel extends LinearLayout {
         line.addView(keep);
         pages[0].addView(line);
 
-        header(pages[1], text(R.string.this_device));
-        sourceRows();
-        deviceSwitch(text(R.string.keep_awake), KEEP_AWAKE);
-        deviceSwitch(text(R.string.show_battery), SHOW_BATTERY);
         for (String group : GROUPS) {
             header(pages[1], translate(group));
             for (int i = 0; params != null && i < params.length() && i < Remote.SETTINGS; i++) {
@@ -392,6 +424,7 @@ final class SettingsPanel extends LinearLayout {
     }
 
     void refresh() {
+        refreshMic();
         if (!remote.hasState || rows.isEmpty()) return;
         updating = true;
         int[] v = remote.values;

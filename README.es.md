@@ -19,7 +19,7 @@ El analizador de espectro de tu DAW en la pantalla de un iPad o un Android, por 
 
 ¿Sin DAW? La **app de PC** envía lo que suena en Windows, o una entrada de audio en Windows y Mac.
 
-¿Sin PC? En **Android**, la app también analiza el **micrófono** del teléfono o la tableta.
+¿Sin PC? Las dos apps también analizan el **micrófono** del dispositivo.
 
 Solo necesitas una de las dos apps de dispositivo. Salen en español o inglés según el idioma del dispositivo.
 
@@ -58,11 +58,11 @@ Con OpenSSH instalado en el iPad, pon [`instalar-ipad.cmd`](ipad/instalar-ipad.c
 Para hacerlo a mano, ejecuta esto desde la carpeta donde está el `.deb` (cambia `IP_DEL_IPAD`):
 
 ```
-scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.3.1_iphoneos-arm.deb root@IP_DEL_IPAD:/var/root/
+scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.4.0_iphoneos-arm.deb root@IP_DEL_IPAD:/var/root/
 ```
 
 ```
-ssh -oHostKeyAlgorithms=+ssh-rsa root@IP_DEL_IPAD "dpkg -i /var/root/com.estudio.sevenphases_0.3.1_iphoneos-arm.deb"
+ssh -oHostKeyAlgorithms=+ssh-rsa root@IP_DEL_IPAD "dpkg -i /var/root/com.estudio.sevenphases_0.4.0_iphoneos-arm.deb"
 ```
 
 ## Uso
@@ -77,12 +77,18 @@ ssh -oHostKeyAlgorithms=+ssh-rsa root@IP_DEL_IPAD "dpkg -i /var/root/com.estudio
 | Doble toque | Reiniciar picos y promedios |
 | Mantener y arrastrar | Leer frecuencia y nivel |
 
-### Con el micrófono (Android)
+### Notas
 
-Sin PC ni Wi-Fi: toca **Usar el micrófono** en la pantalla de espera y permite el acceso. Para cambiar entre **PC** y **Micrófono** más tarde, ve a **Ajustes > Este dispositivo > Audio de**.
+La ventana del plugin tiene un cuaderno de **notas**. Lo que escribas se guarda con el proyecto del DAW. Si hay apuntes, en el dispositivo aparece un icono de mensaje junto a la batería: tócalo para leerlos.
 
-- **Ganancia del micrófono** sube o baja todo el espectro. Los niveles son relativos: no es un sonómetro calibrado.
-- Lo que ves incluye la respuesta del propio micrófono, que en un teléfono suele perder graves.
+### Con el micrófono
+
+Cuando no hay un PC conectado, la app puede analizar lo que oye el dispositivo.
+
+- **A mano:** toca **Usar el micrófono** en la pantalla de espera.
+- **Automático:** activa **Ajustes > Este dispositivo > Micrófono sin conexión**. Se enciende a los pocos segundos de quedarse sin PC.
+- **Al conectar el PC se apaga solo.** Mientras tanto, arriba a la derecha se ve la IP a la que hay que conectarlo.
+- **Ganancia del micrófono** sube o baja todo el espectro. Los niveles son relativos: no es un sonómetro calibrado, y lo que ves incluye la respuesta del propio micrófono.
 - El micrófono tiene sus propios ajustes y esquemas de color, guardados en el dispositivo.
 - El audio no se graba ni sale del dispositivo, y se deja de escuchar al salir de la app.
 
@@ -91,7 +97,7 @@ Sin PC ni Wi-Fi: toca **Usar el micrófono** en la pantalla de espera y permite 
 <img src="images/settings-es.png" width="720" alt="Panel de ajustes">
 
 - **Presets**: los del original, más **Logic**, parecido al analizador de Logic.
-- **Ajustes**: canal, bandas por octava, rango, pico, retención de pico y promedio. En **Este dispositivo** están *Mantener pantalla encendida* y *Mostrar batería*.
+- **Ajustes**: canal, bandas por octava, rango, pico, retención de pico y promedio. En **Este dispositivo** están el micrófono, *Mostrar batería* y *Mantener pantalla encendida*: siempre, solo con conexión al PC, o no.
 - **Colores**: todos los colores, y tus propios esquemas guardados.
 
 Los ajustes del analizador se guardan con el proyecto del DAW y se pueden automatizar.
@@ -107,7 +113,7 @@ Los ajustes del analizador se guardan con el proyecto del DAW y se pueden automa
 
 ## Ten en cuenta
 
-- El plugin no modifica tu audio. Por la red solo van niveles de espectro, nunca audio.
+- El plugin no modifica tu audio. Por la red solo van los niveles del espectro y tus notas, nunca audio.
 - No hay contraseña ni cifrado: cualquiera en tu Wi-Fi puede conectarse a la app. Úsalo en una red de confianza.
 - Usa el banco de filtros del original, no una FFT. `tests/compare.sh` lo compara con el código original.
 - Se redibuja cada 16 ms en vez de cada 48, con los mismos tiempos de caída y promedio.

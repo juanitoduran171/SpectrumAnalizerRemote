@@ -15,6 +15,7 @@ int main (int argc, char** argv)
         p.link.setManualHost (argv[2]);
     p.setPlayConfigDetails (2, 2, 48000, 512);
     p.prepareToPlay (48000, 512);
+    p.setNotes (juce::String::fromUTF8 ("Bajar 3 dB en 250 Hz\n\"Voz\": más aire"));
 
     juce::AudioBuffer<float> b (2, 512);
     juce::MidiBuffer midi;

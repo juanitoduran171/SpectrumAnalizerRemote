@@ -1,6 +1,8 @@
 #import "SpectrumController.h"
+#import "Mic.h"
 #import "Remote.h"
 #import "SettingsPanel.h"
+#import <AVFoundation/AVFoundation.h>
 #import <GLKit/GLKit.h>
 #import <OpenGLES/ES2/glext.h>
 #import <arpa/inet.h>
@@ -25,6 +27,15 @@
     CFTimeInterval _fpsFrom;
     UIButton *_freeze;
     UILabel *_status, *_readout, *_waiting, *_battery;
+
+    Mic *_mic;
+    NSNumber *_micChoice;       // lo que se pidió a mano; dura hasta la próxima conexión
+    CFTimeInterval _micAfter;   // el automático deja un momento para que conecte el PC
+    UIButton *_useMic;
+    NSString *_shownIP;         // la que está pintada en el fondo
+    CGRect _notesIcon;          // dónde está pintado, para el toque
+    UIView *_notes;
+    UITextView *_notesText;
 }
 
 - (void)viewDidLoad
@@ -57,7 +68,17 @@
     _readout.hidden = YES;
     [self.view addSubview:_readout];
 
-    [[NSUserDefaults standardUserDefaults] registerDefaults:@{SphKeepAwake: @YES, SphShowBattery: @YES}];
+    _useMic = [UIButton buttonWithType:UIButtonTypeSystem];
+    _useMic.titleLabel.font = [UIFont systemFontOfSize:20];
+    _useMic.tintColor = [UIColor colorWithRed:.25 green:.6 blue:1 alpha:1];
+    [_useMic setTitle:L(@"Use the microphone") forState:UIControlStateNormal];
+    [_useMic addTarget:self action:@selector(toggleMic) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:_useMic]; // encima del aviso, no dentro: el aviso deja pasar los toques
+
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    // Hasta la 0.3 era sí o no.
+    const int awake = [d objectForKey:@"keepAwake"] && ![d boolForKey:@"keepAwake"] ? SphAwakeNever : SphAwakeAlways;
+    [d registerDefaults:@{SphKeepAwake: @(awake), SphShowBattery: @YES, SphAutoMic: @NO, SphMicGain: @20}];
     _battery = [UILabel new];
     _battery.font = [UIFont boldSystemFontOfSize:12];
     [self.view addSubview:_battery];
@@ -65,8 +86,10 @@
     [self buildBar];
 
     _remote = [Remote new];
+    _mic = [[Mic alloc] initWithRemote:_remote];
     _panel = [[SettingsPanel alloc] initWithRemote:_remote];
     _panel.hidden = YES;
+    [_panel rebuild];
     [self.view addSubview:_panel];
 
     __weak SpectrumController *weak = self;
@@ -84,11 +107,14 @@
         [me updateStatus];
     };
     _panel.onDevicePrefs = ^{ [weak applyDevicePrefs]; };
-    _remote.onConnection = ^{ [weak updateStatus]; };
+    _panel.onMicButton = ^{ [weak toggleMic]; };
+    _panel.onAutoMic = ^(BOOL on) { [weak setAutoMic:on]; };
+    _remote.onConnection = ^{ [weak connectionChanged]; };
+    _remote.onNotes = ^{ [weak notesChanged]; };
 
     UITapGestureRecognizer *twice = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(reset)];
     twice.numberOfTapsRequired = 2;
-    UITapGestureRecognizer *once = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(toggleBar)];
+    UITapGestureRecognizer *once = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped:)];
     [once requireGestureRecognizerToFail:twice];
     UILongPressGestureRecognizer *measure = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(measure:)];
     measure.minimumPressDuration = .15;
@@ -100,6 +126,7 @@
     [c addObserver:self selector:@selector(pause) name:UIApplicationDidEnterBackgroundNotification object:nil];
     for (NSString *n in @[UIDeviceBatteryLevelDidChangeNotification, UIDeviceBatteryStateDidChangeNotification])
         [c addObserver:self selector:@selector(updateBattery) name:n object:nil];
+    [c addObserver:self selector:@selector(micInterrupted:) name:AVAudioSessionInterruptionNotification object:nil];
     [c addObserver:self selector:@selector(resume) name:UIApplicationWillEnterForegroundNotification object:nil];
 
     _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(step)];
@@ -144,6 +171,8 @@
     const CGFloat room = _panel.hidden ? s.width : s.width - 340;
     _bar.center = CGPointMake(room / 2, s.height - 58);
     _notice.center = CGPointMake(room / 2, s.height / 2 - 40);
+    _useMic.frame = CGRectMake(room / 2 - 150, CGRectGetMaxY(_notice.frame) - 60, 300, 44);
+    _notes.frame = CGRectMake(MAX(20, room / 2 - 300), 60, MIN(600, room - 40), s.height - 180);
     _backgroundDirty = _dirty = YES;
 }
 
@@ -161,6 +190,7 @@
 - (void)pause // iOS recupera los sockets en segundo plano: se cierran antes
 {
     _link.paused = YES;
+    [self stopMic];
     [_remote stop];
     [EAGLContext setCurrentContext:_gl.context];
     glFinish();
@@ -168,6 +198,7 @@
 
 - (void)resume
 {
+    _micAfter = CACurrentMediaTime() + 2;
     [self applyDevicePrefs];
     if (![_remote start])
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
@@ -181,9 +212,193 @@
 - (void)applyDevicePrefs
 {
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
-    [UIApplication sharedApplication].idleTimerDisabled = [d boolForKey:SphKeepAwake];
+    [self updateAwake];
+    _mic.gain = (int) [d integerForKey:SphMicGain];
     [UIDevice currentDevice].batteryMonitoringEnabled = [d boolForKey:SphShowBattery];
     [self updateBattery];
+}
+
+- (void)updateAwake
+{
+    const NSInteger mode = [[NSUserDefaults standardUserDefaults] integerForKey:SphKeepAwake];
+    [UIApplication sharedApplication].idleTimerDisabled = mode == SphAwakeAlways || (mode == SphAwakeConnected && _remote.peer);
+}
+
+// ---------------------------------------------------------------------------
+// Micrófono: sólo sin conexión. La red sigue escuchando, y al conectar el PC se apaga.
+
+- (void)connectionChanged
+{
+    if (_remote.peer)
+        _micChoice = nil;
+    else
+        _micAfter = CACurrentMediaTime() + 2; // por si el PC vuelve enseguida
+    [self updateAwake];
+    [self updateStatus];
+}
+
+- (void)updateMic
+{
+    const BOOL automatic = !_micChoice && [[NSUserDefaults standardUserDefaults] boolForKey:SphAutoMic]
+        && [AVAudioSession sharedInstance].recordPermission == AVAudioSessionRecordPermissionGranted;
+    const BOOL want = !_remote.peer && !_link.paused && (_micChoice.boolValue || (automatic && CACurrentMediaTime() >= _micAfter));
+    if (want == _mic.running)
+        return;
+    if (!want) {
+        [self stopMic];
+        return;
+    }
+    _remote.mic = _mic;
+    if (![_mic start]) {
+        [self stopMic];
+        _micChoice = @NO; // no insistir hasta que se pida
+        [self alert:L(@"The microphone can’t be opened") message:L(@"Another app may be using it.")];
+    }
+}
+
+- (void)stopMic
+{
+    if (!_remote.mic)
+        return;
+    [_mic stop];
+    _remote.mic = nil;
+    _backgroundDirty = _dirty = YES;
+    [_panel refreshMic];
+}
+
+- (void)askMic:(void (^)(void))then
+{
+    [[AVAudioSession sharedInstance] requestRecordPermission:^(BOOL granted) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (granted)
+                then();
+            else
+                [self alert:L(@"The microphone can’t be opened") message:L(@"Allow it in Settings > Privacy > Microphone.")];
+            [self updateStatus];
+            [self->_panel refreshMic];
+        });
+    }];
+}
+
+- (void)toggleMic
+{
+    if (_remote.mic) {
+        _micChoice = @NO;
+        [self updateStatus];
+    } else
+        [self askMic:^{ self->_micChoice = @YES; }];
+}
+
+- (void)setAutoMic:(BOOL)on
+{
+    void (^save)(void) = ^{
+        [[NSUserDefaults standardUserDefaults] setBool:on forKey:SphAutoMic];
+        self->_micChoice = nil;
+    };
+    if (on)
+        [self askMic:save];
+    else {
+        save();
+        [self updateStatus];
+    }
+}
+
+- (void)micInterrupted:(NSNotification *)n // una llamada, Siri, una alarma…
+{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        const BOOL began = [n.userInfo[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue] == AVAudioSessionInterruptionTypeBegan;
+        if (began)
+            [self stopMic]; // refreshNotice lo vuelve a encender
+        self->_micAfter = CACurrentMediaTime() + 2;
+    });
+}
+
+- (void)alert:(NSString *)title message:(NSString *)message
+{
+    if (self.presentedViewController)
+        return;
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:L(@"Close") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+// ---------------------------------------------------------------------------
+// Notas del plugin: el icono va pintado en el fondo, junto a la batería.
+
+- (void)notesChanged
+{
+    _backgroundDirty = _dirty = YES;
+    _notesText.text = _remote.notes;
+    if (!_remote.notes && _notes)
+        [self closeNotes];
+}
+
+- (void)openNotes
+{
+    if (_notes)
+        return;
+    _notes = [UIView new];
+    _notes.backgroundColor = [UIColor colorWithWhite:.09 alpha:.97];
+    _notes.layer.cornerRadius = 14;
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(24, 12, 300, 36)];
+    title.font = [UIFont boldSystemFontOfSize:22];
+    title.textColor = [UIColor whiteColor];
+    title.text = L(@"Notes");
+    [_notes addSubview:title];
+    _notes.bounds = CGRectMake(0, 0, 600, 400); // viewDidLayoutSubviews la ajusta, y con ella lo de dentro
+    UIButton *close = [UIButton buttonWithType:UIButtonTypeSystem];
+    close.frame = CGRectMake(480, 8, 104, 44);
+    close.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin;
+    close.titleLabel.font = [UIFont systemFontOfSize:18];
+    close.tintColor = _useMic.tintColor;
+    [close setTitle:L(@"Close") forState:UIControlStateNormal];
+    [close addTarget:self action:@selector(closeNotes) forControlEvents:UIControlEventTouchUpInside];
+    [_notes addSubview:close];
+    _notesText = [[UITextView alloc] initWithFrame:CGRectMake(18, 56, 564, 328)];
+    _notesText.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _notesText.editable = NO;
+    _notesText.backgroundColor = [UIColor clearColor];
+    _notesText.textColor = [UIColor colorWithWhite:.92 alpha:1];
+    _notesText.font = [UIFont systemFontOfSize:20];
+    _notesText.indicatorStyle = UIScrollViewIndicatorStyleWhite;
+    _notesText.text = _remote.notes;
+    [_notes addSubview:_notesText];
+    [self.view addSubview:_notes];
+    [self.view setNeedsLayout];
+}
+
+- (void)closeNotes
+{
+    [_notes removeFromSuperview];
+    _notes = nil;
+    _notesText = nil;
+}
+
+- (void)tapped:(UITapGestureRecognizer *)g
+{
+    // El icono es pequeño: se acepta el toque alrededor.
+    if (_remote.notes && _remote.hasState && CGRectContainsPoint(CGRectInset(_notesIcon, -24, -30), [g locationInView:_gl]))
+        [self openNotes];
+    else if (_notes)
+        [self closeNotes];
+    else
+        [self toggleBar];
+}
+
+// Globo de mensaje con tres renglones, de 16 x 13 puntos.
+static CGRect draw_notes_icon(CGContextRef g, CGFloat x, CGFloat y)
+{
+    UIBezierPath *b = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(x, y, 16, 10) cornerRadius:2.5];
+    [b moveToPoint:CGPointMake(x + 3, y + 9)];
+    [b addLineToPoint:CGPointMake(x + 3, y + 13)];
+    [b addLineToPoint:CGPointMake(x + 8, y + 9)];
+    [b closePath];
+    [[UIColor colorWithRed:1 green:.72 blue:.15 alpha:1] setFill];
+    [b fill];
+    [[UIColor colorWithWhite:.1 alpha:1] setFill];
+    for (int i = 0; i < 3; i++)
+        CGContextFillRect(g, CGRectMake(x + 3, y + 2 + 2.5 * i, i == 2 ? 6 : 10, 1));
+    return CGRectMake(x, y, 16, 13);
 }
 
 // nil si está apagado o no se sabe.
@@ -233,7 +448,7 @@ static NSString *own_ip(void)
 // Sin conexión: qué hacer y la IP en grande, encima del último espectro.
 - (void)showNotice:(NSString *)ip
 {
-    _notice.hidden = _remote.peer != nil;
+    _notice.hidden = _useMic.hidden = _remote.peer || _remote.mic;
     if (_notice.hidden)
         return;
     NSMutableAttributedString *text = [NSMutableAttributedString new];
@@ -252,16 +467,24 @@ static NSString *own_ip(void)
     _waiting.textAlignment = NSTextAlignmentCenter;
     const CGSize s = [_waiting sizeThatFits:CGSizeMake(520, 1000)];
     _waiting.frame = CGRectMake(28, 24, ceil(s.width), ceil(s.height));
-    _notice.bounds = CGRectMake(0, 0, _waiting.frame.size.width + 56, _waiting.frame.size.height + 48);
+    _notice.bounds = CGRectMake(0, 0, _waiting.frame.size.width + 56, _waiting.frame.size.height + 48 + 44); // abajo, el botón
     [self.view setNeedsLayout];
 }
 
 - (void)updateStatus
 {
+    [self updateMic];
     NSString *ip = own_ip();
-    _status.text = _remote.peer ? [NSString stringWithFormat:L(@"Connected to %@"), _remote.peer] : L(@"Not connected");
+    _status.text = _remote.peer ? [NSString stringWithFormat:L(@"Connected to %@"), _remote.peer] : L(_remote.mic ? @"Microphone" : @"Not connected");
     [self showNotice:ip];
-    _gl.alpha = _remote.peer || !_remote.hasState ? 1 : .45; // datos viejos
+    _gl.alpha = _remote.peer || _remote.mic || !_remote.hasState ? 1 : .45; // datos viejos
+    // Con el micrófono, la IP va pintada en el fondo: sólo se repinta si cambia.
+    NSString *shown = _remote.mic ? ip ?: L(@"no Wi-Fi") : nil;
+    if (shown != _shownIP && ![shown isEqualToString:_shownIP]) {
+        _shownIP = shown;
+        _backgroundDirty = _dirty = YES;
+    }
+    [_panel refreshMic];
 }
 
 - (void)refreshNotice
@@ -275,7 +498,7 @@ static NSString *own_ip(void)
     _bar.hidden = !_bar.hidden;
     if (!_bar.hidden) { // fps de antes de abrirla: la barra misma frena el dibujo
         [self updateStatus];
-        if (_remote.peer)
+        if (_remote.peer || _remote.mic)
             _status.text = [_status.text stringByAppendingFormat:@" · %d fps", _fps];
     }
     if (_bar.hidden && !_panel.hidden)
@@ -325,7 +548,12 @@ static NSString *own_ip(void)
     if (!_ready || !_remote.hasState)
         return;
     SphFrame f;
-    if ([_remote takeFrame:&f] && !_frozen) {
+    BOOL fresh = [_remote takeFrame:&f];
+    if (_remote.mic) {
+        [_mic tick:&f];
+        fresh = YES;
+    }
+    if (fresh && !_frozen) {
         _frame = f;
         _dirty = YES;
     }
@@ -428,8 +656,17 @@ static void draw_text(NSString *text, CGFloat x, CGFloat y, int align, NSDiction
 
     UIColor *batteryColor = nil;
     NSString *battery = [self batteryText:&batteryColor];
-    if (battery)
-        draw_text(battery, l.x, 8, -1, @{NSFontAttributeName: [UIFont boldSystemFontOfSize:12], NSForegroundColorAttributeName: batteryColor});
+    UIFont *small = [UIFont boldSystemFontOfSize:12];
+    CGFloat x = l.x;
+    if (battery) {
+        draw_text(battery, x, 8, -1, @{NSFontAttributeName: small, NSForegroundColorAttributeName: batteryColor});
+        x += ceil([battery sizeWithAttributes:@{NSFontAttributeName: small}].width) + 10;
+    }
+    if (_remote.notes)
+        _notesIcon = draw_notes_icon(g, x, 1);
+    if (_shownIP)
+        draw_text([NSString stringWithFormat:@"%@ · %@", L(@"Microphone"), [NSString stringWithFormat:L(@"Connect the PC to %@"), _shownIP]],
+                  l.x + l.w, 8, 1, @{NSFontAttributeName: small, NSForegroundColorAttributeName: SphColor(_state.colors[gridLabelColor] | 0xff000000)});
     UIGraphicsPopContext();
 
     [EAGLContext setCurrentContext:_gl.context];
