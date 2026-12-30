@@ -5,7 +5,7 @@ UIColor *SphColor(uint32_t c)
     return [UIColor colorWithRed:(c >> 16 & 255) / 255. green:(c >> 8 & 255) / 255. blue:(c & 255) / 255. alpha:(c >> 24) / 255.];
 }
 
-NSString *const SphKeepAwake = @"keepAwakeMode", *const SphShowBattery = @"showBattery", *const SphAutoMic = @"autoMic", *const SphMicGain = @"micGain";
+NSString *const SphKeepAwake = @"keepAwakeMode", *const SphShowBattery = @"showBattery", *const SphAutoMic = @"autoMic", *const SphMicGain = @"micGain", *const SphWake = @"wakeOnConnect";
 
 static const CGFloat Margin = 16;
 
@@ -131,6 +131,10 @@ static const CGFloat Margin = 16;
 
 // ---------------------------------------------------------------------------
 
+@interface SettingsPanel ()
+@property (nonatomic, readonly) ParamRow *awakeRow;
+@end
+
 @implementation SettingsPanel {
     Remote *_remote;
     UISegmentedControl *_tabs;
@@ -254,6 +258,7 @@ static const CGFloat Margin = 16;
     NSMutableArray *prefs = [@[
         @[SphAutoMic, @{@"label": @"Microphone when not connected", @"unit": @"bool", @"max": @1}],
         @[SphKeepAwake, @{@"label": @"Keep screen on", @"unit": @"Always, With connection, No"}],
+        @[SphWake, @{@"label": @"Wake screen when the PC connects", @"unit": @"bool", @"max": @1}],
         @[SphShowBattery, @{@"label": @"Show battery", @"unit": @"bool", @"max": @1}]] mutableCopy];
     if (mic)
         [prefs insertObject:@[SphMicGain, @{@"label": @"Microphone gain", @"unit": @"dB", @"max": @60}] atIndex:1];
@@ -268,12 +273,19 @@ static const CGFloat Margin = 16;
                     me.onAutoMic(v != 0);
                 return;
             }
-            [[NSUserDefaults standardUserDefaults] setInteger:v forKey:key];
+            NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+            [defaults setInteger:v forKey:key];
+            if (key == SphWake && v && [defaults integerForKey:SphKeepAwake] == SphAwakeAlways) { // siempre encendida no habría qué despertar
+                [defaults setInteger:SphAwakeConnected forKey:SphKeepAwake];
+                me.awakeRow.value = SphAwakeConnected;
+            }
             if (me.onDevicePrefs)
                 me.onDevicePrefs();
         };
         y += row.bounds.size.height;
         [_page[1] addSubview:row];
+        if (key == SphKeepAwake)
+            _awakeRow = row;
         if (key == SphAutoMic) {
             _autoMic = row;
             _micButton = [self button:@"" frame:CGRectMake(Margin, y + 4, w, 42) action:@selector(micButton)];

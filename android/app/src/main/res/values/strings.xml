@@ -23,6 +23,8 @@
     <string name="no_wifi">Connect to the same Wi-Fi as the PC.</string>
     <string name="this_device">This device</string>
     <string name="keep_awake">Keep screen on</string>
+    <string name="wake">Wake screen when the PC connects</string>
+    <string name="standby">Waiting for the PC</string>
     <string name="show_battery">Show battery</string>
     <string name="microphone">Microphone</string>
     <string name="mic_gain">Microphone gain</string>

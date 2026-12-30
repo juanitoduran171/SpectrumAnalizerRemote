@@ -32,7 +32,7 @@ final class SettingsPanel extends LinearLayout {
     private static final String[] GROUPS = {"Input", "Level", "Peak", "Peak Hold", "Average"};
 
     // Preferencias de este dispositivo, no del plugin
-    static final String KEEP_AWAKE = "keepAwakeMode", SHOW_BATTERY = "showBattery", AUTO_MIC = "autoMic", MIC_GAIN = "micGain";
+    static final String KEEP_AWAKE = "keepAwakeMode", SHOW_BATTERY = "showBattery", AUTO_MIC = "autoMic", WAKE = "wakeOnConnect", MIC_GAIN = "micGain";
     static final int GAIN = 20, MAX_GAIN = 60; // dB
     static final int AWAKE_ALWAYS = 0, AWAKE_CONNECTED = 1, AWAKE_NEVER = 2;
 
@@ -343,6 +343,7 @@ final class SettingsPanel extends LinearLayout {
         header(pages[1], text(R.string.this_device));
         micRows();
         awakeRow();
+        addSwitch(text(R.string.wake), device.getBoolean(WAKE, false), (b, on) -> device.edit().putBoolean(WAKE, on).apply());
         addSwitch(text(R.string.show_battery), device.getBoolean(SHOW_BATTERY, true), (b, on) -> {
             device.edit().putBoolean(SHOW_BATTERY, on).apply();
             deviceChanged.run();

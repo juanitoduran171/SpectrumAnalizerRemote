@@ -36,6 +36,10 @@
     CGRect _notesIcon;          // dónde está pintado, para el toque
     UIView *_notes;
     UITextView *_notesText;
+
+    UIView *_rest;              // negro encima de todo mientras se espera al PC
+    CGFloat _brightness;        // la de antes del reposo
+    CFTimeInterval _touched;
 }
 
 - (void)viewDidLoad
@@ -78,7 +82,7 @@
     NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
     // Hasta la 0.3 era sí o no.
     const int awake = [d objectForKey:@"keepAwake"] && ![d boolForKey:@"keepAwake"] ? SphAwakeNever : SphAwakeAlways;
-    [d registerDefaults:@{SphKeepAwake: @(awake), SphShowBattery: @YES, SphAutoMic: @NO, SphMicGain: @20}];
+    [d registerDefaults:@{SphKeepAwake: @(awake), SphShowBattery: @YES, SphAutoMic: @NO, SphMicGain: @20, SphWake: @NO}];
     _battery = [UILabel new];
     _battery.font = [UIFont boldSystemFontOfSize:12];
     [self.view addSubview:_battery];
@@ -121,6 +125,10 @@
     measure.allowableMovement = 2000;
     for (UIGestureRecognizer *g in @[twice, once, measure])
         [_gl addGestureRecognizer:g];
+
+    UITapGestureRecognizer *any = [UITapGestureRecognizer new]; // sólo para enterarse de los toques
+    any.delegate = self;
+    [self.view addGestureRecognizer:any];
 
     NSNotificationCenter *c = [NSNotificationCenter defaultCenter];
     [c addObserver:self selector:@selector(pause) name:UIApplicationDidEnterBackgroundNotification object:nil];
@@ -189,6 +197,7 @@
 
 - (void)pause // iOS recupera los sockets en segundo plano: se cierran antes
 {
+    [self endRest];
     _link.paused = YES;
     [self stopMic];
     [_remote stop];
@@ -198,7 +207,8 @@
 
 - (void)resume
 {
-    _micAfter = CACurrentMediaTime() + 2;
+    _touched = CACurrentMediaTime();
+    _micAfter = _touched + 2;
     [self applyDevicePrefs];
     if (![_remote start])
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
@@ -221,7 +231,49 @@
 - (void)updateAwake
 {
     const NSInteger mode = [[NSUserDefaults standardUserDefaults] integerForKey:SphKeepAwake];
-    [UIApplication sharedApplication].idleTimerDisabled = mode == SphAwakeAlways || (mode == SphAwakeConnected && _remote.peer);
+    [UIApplication sharedApplication].idleTimerDisabled = mode == SphAwakeAlways || (mode == SphAwakeConnected && _remote.peer) || [self canRest];
+}
+
+// ---------------------------------------------------------------------------
+// Encender la pantalla al conectar. Si el iPad se bloquea, iOS congela la app y ya no
+// se entera de nada; así que, en vez de dejar que se bloquee, se queda en negro.
+
+- (BOOL)canRest
+{
+    NSUserDefaults *d = [NSUserDefaults standardUserDefaults];
+    return !_remote.peer && [d boolForKey:SphWake] && [d integerForKey:SphKeepAwake] != SphAwakeAlways;
+}
+
+- (void)beginRest
+{
+    _link.paused = YES;
+    [self stopMic];
+    _rest = [[UIView alloc] initWithFrame:self.view.bounds];
+    _rest.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _rest.backgroundColor = [UIColor blackColor];
+    [self.view addSubview:_rest];
+    _brightness = [UIScreen mainScreen].brightness;
+    [UIScreen mainScreen].brightness = 0;
+}
+
+- (void)endRest
+{
+    if (!_rest)
+        return;
+    [_rest removeFromSuperview];
+    _rest = nil;
+    [UIScreen mainScreen].brightness = _brightness;
+    _link.paused = NO;
+    _touched = CACurrentMediaTime();
+    _micAfter = _touched + 2;
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch
+{
+    _touched = CACurrentMediaTime();
+    if (_rest)
+        dispatch_async(dispatch_get_main_queue(), ^{ [self endRest]; }); // este toque sólo despierta
+    return NO;
 }
 
 // ---------------------------------------------------------------------------
@@ -232,7 +284,9 @@
     if (_remote.peer)
         _micChoice = nil;
     else
-        _micAfter = CACurrentMediaTime() + 2; // por si el PC vuelve enseguida
+        _micAfter = _touched = CACurrentMediaTime() + 2; // por si el PC vuelve enseguida
+    if (_remote.peer)
+        [self endRest];
     [self updateAwake];
     [self updateStatus];
 }
@@ -491,8 +545,11 @@ static NSString *own_ip(void)
 
 - (void)refreshNotice
 {
-    if (!_remote.peer && !_link.paused)
-        [self updateStatus];
+    if (_remote.peer || _link.paused)
+        return;
+    [self updateStatus];
+    if ([self canRest] && !self.presentedViewController && CACurrentMediaTime() - _touched > 120)
+        [self beginRest];
 }
 
 - (void)toggleBar

@@ -18,6 +18,7 @@ import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
@@ -65,6 +66,11 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
     private WifiManager.WifiLock wifi;
     private boolean running, measuring, seen;
     private Boolean micChoice; // lo que se pidió a mano; dura hasta la próxima conexión
+    private boolean open;      // el servidor está escuchando
+    private boolean standby;   // pantalla apagada, pero esperando al PC para encenderla
+    private long goneAt;       // cuándo se fue el PC
+    private PowerManager power;
+    private PowerManager.WakeLock cpu;
     private long micAfter;     // el automático deja un momento para que conecte el PC
     private final Runnable refresh = this::refreshNotice, listen = this::listen;
     private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
@@ -176,6 +182,9 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
                     : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "sevenphases");
             wifi.setReferenceCounted(false);
         }
+        power = (PowerManager) getSystemService(POWER_SERVICE);
+        cpu = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sevenphases:standby");
+        cpu.setReferenceCounted(false);
         remote.listener = this;
         mic = new Mic(this, remote, () -> {
             micChoice = false; // no insistir hasta que se pida
@@ -359,6 +368,7 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
         super.onStart();
         Native.listener = remote;
         running = true;
+        endStandby();
         micAfter = SystemClock.uptimeMillis() + 2000;
         if (multicast != null) multicast.acquire();
         if (wifi != null) wifi.acquire();
@@ -403,7 +413,69 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
     }
 
     private void listen() {
-        if (running && !Native.start()) root.postDelayed(listen, 1000);
+        if (open || !running && !standby) return;
+        open = Native.start();
+        if (!open) root.postDelayed(listen, 1000);
+    }
+
+    private void closeNetwork() {
+        root.removeCallbacks(listen);
+        Native.stop();
+        open = false;
+        if (multicast != null) multicast.release();
+        if (wifi != null) wifi.release();
+    }
+
+    // -----------------------------------------------------------------------
+    // Encender la pantalla al conectar: si se apagó con la app delante, la red sigue escuchando.
+
+    private void beginStandby() {
+        try {
+            Intent i = new Intent(this, Standby.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i);
+            else startService(i);
+        } catch (IllegalStateException e) {
+            // Android no dejó: seguirá escuchando hasta que congele la app.
+        }
+        standby = true;
+        cpu.acquire();
+    }
+
+    private void endStandby() {
+        if (!standby) return;
+        standby = false;
+        cpu.release();
+        stopService(new Intent(this, Standby.class));
+    }
+
+    @SuppressWarnings("deprecation") // no hay otra forma en los Android antiguos
+    private void wake() {
+        showWhenLocked(true);
+        try {
+            power.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "sevenphases:wake").acquire(3000);
+        } catch (SecurityException e) {
+            // Android 14 puede no permitirlo; ahí basta con showWhenLocked.
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void showWhenLocked(boolean on) {
+        if (Build.VERSION.SDK_INT >= 27) {
+            setTurnScreenOn(on);
+            setShowWhenLocked(on);
+            return;
+        }
+        int flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
+        if (on) getWindow().addFlags(flags);
+        else getWindow().clearFlags(flags);
+    }
+
+    @Override protected void onDestroy() {
+        if (standby) {
+            endStandby();
+            closeNetwork();
+        }
+        super.onDestroy();
     }
 
     private boolean canRecord() {
@@ -424,11 +496,11 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
         root.removeCallbacks(refresh);
         Choreographer.getInstance().removeFrameCallback(this);
         spectrum.onPause();
-        root.removeCallbacks(listen);
         updateMic();
-        Native.stop();
-        if (multicast != null) multicast.release();
-        if (wifi != null) wifi.release();
+        showWhenLocked(false);
+        // Sin cortar la conexión si la hay: el plugin volvería al segundo y encendería la pantalla que se acaba de apagar.
+        if (device.getBoolean(SettingsPanel.WAKE, false) && !power.isInteractive() && !isFinishing()) beginStandby();
+        else closeNetwork();
         unregisterReceiver(batteryReceiver);
         super.onStop();
     }
@@ -459,8 +531,14 @@ public final class MainActivity extends Activity implements Remote.Listener, Cho
 
     @Override public void connectionChanged() {
         if (remote.peer != null) micChoice = null;
-        else if (seen) micAfter = SystemClock.uptimeMillis() + 2000; // por si el PC vuelve enseguida
+        else if (seen) {
+            micAfter = SystemClock.uptimeMillis() + 2000; // por si el PC vuelve enseguida
+            goneAt = SystemClock.elapsedRealtime();
+        }
+        // Un corte breve de Wi-Fi no enciende la pantalla.
+        boolean arrived = !seen && remote.peer != null && (goneAt == 0 || SystemClock.elapsedRealtime() - goneAt > 5000);
         seen = remote.peer != null;
+        if (arrived && standby && !power.isInteractive()) wake();
         updateMic();
         updateAwake();
         String ip = ownIp();

@@ -58,11 +58,11 @@ Con OpenSSH instalado en el iPad, pon [`instalar-ipad.cmd`](ipad/instalar-ipad.c
 Para hacerlo a mano, ejecuta esto desde la carpeta donde está el `.deb` (cambia `IP_DEL_IPAD`):
 
 ```
-scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.4.0_iphoneos-arm.deb root@IP_DEL_IPAD:/var/root/
+scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.4.1_iphoneos-arm.deb root@IP_DEL_IPAD:/var/root/
 ```
 
 ```
-ssh -oHostKeyAlgorithms=+ssh-rsa root@IP_DEL_IPAD "dpkg -i /var/root/com.estudio.sevenphases_0.4.0_iphoneos-arm.deb"
+ssh -oHostKeyAlgorithms=+ssh-rsa root@IP_DEL_IPAD "dpkg -i /var/root/com.estudio.sevenphases_0.4.1_iphoneos-arm.deb"
 ```
 
 ## Uso
@@ -98,6 +98,9 @@ Cuando no hay un PC conectado, la app puede analizar lo que oye el dispositivo.
 
 - **Presets**: los del original, más **Logic**, parecido al analizador de Logic.
 - **Ajustes**: canal, bandas por octava, rango, pico, retención de pico y promedio. En **Este dispositivo** están el micrófono, *Mostrar batería* y *Mantener pantalla encendida*: siempre, solo con conexión al PC, o no.
+- **Encender la pantalla al conectar el PC** (en *Este dispositivo*, apagado de fábrica): deja la app abierta y la pantalla se enciende cuando el plugin conecta.
+  - **Android:** funciona con la pantalla apagada o bloqueada, también si la apagaste con el botón. Mientras espera gasta algo más de batería.
+  - **iPad:** a los 2 minutos sin PC y sin tocarlo, la app se queda en negro con el brillo al mínimo en vez de bloquearse. Si lo bloqueas con el botón no puede despertar, porque iOS congela la app.
 - **Colores**: todos los colores, y tus propios esquemas guardados.
 
 Los ajustes del analizador se guardan con el proyecto del DAW y se pueden automatizar.

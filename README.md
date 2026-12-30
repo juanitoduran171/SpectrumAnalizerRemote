@@ -58,11 +58,11 @@ With OpenSSH installed on the iPad, put [`instalar-ipad.cmd`](ipad/instalar-ipad
 To do it by hand, run these from the folder that has the `.deb` (replace `IPAD_IP`):
 
 ```
-scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.4.0_iphoneos-arm.deb root@IPAD_IP:/var/root/
+scp -O -oHostKeyAlgorithms=+ssh-rsa com.estudio.sevenphases_0.4.1_iphoneos-arm.deb root@IPAD_IP:/var/root/
 ```
 
 ```
-ssh -oHostKeyAlgorithms=+ssh-rsa root@IPAD_IP "dpkg -i /var/root/com.estudio.sevenphases_0.4.0_iphoneos-arm.deb"
+ssh -oHostKeyAlgorithms=+ssh-rsa root@IPAD_IP "dpkg -i /var/root/com.estudio.sevenphases_0.4.1_iphoneos-arm.deb"
 ```
 
 ## Use
@@ -98,6 +98,9 @@ When no PC is connected, the app can analyze what the device hears.
 
 - **Presets**: the original ones, plus **Logic**, similar to Logic's analyzer.
 - **Settings**: channel, bands per octave, range, peak, peak hold and average. **This device** has the microphone, *Show battery* and *Keep screen on*: always, only while the PC is connected, or never.
+- **Wake screen when the PC connects** (in *This device*, off by default): leave the app open and the screen turns on when the plugin connects.
+  - **Android:** works with the screen off or locked, even if you turned it off with the button. It uses a bit more battery while waiting.
+  - **iPad:** after 2 minutes with no PC and no touches, the app goes black at minimum brightness instead of locking. If you lock it with the button it cannot wake, because iOS freezes the app.
 - **Colors**: every color, and your own saved schemes.
 
 Analyzer settings are saved with the DAW project and can be automated.

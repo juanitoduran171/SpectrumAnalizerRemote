@@ -2,7 +2,7 @@
 #import "Remote.h"
 
 // Preferencias de este iPad (NSUserDefaults), no del plugin.
-extern NSString *const SphKeepAwake, *const SphShowBattery, *const SphAutoMic, *const SphMicGain;
+extern NSString *const SphKeepAwake, *const SphShowBattery, *const SphAutoMic, *const SphMicGain, *const SphWake;
 enum { SphAwakeAlways, SphAwakeConnected, SphAwakeNever };
 
 @interface SettingsPanel : UIView <UITextFieldDelegate>
